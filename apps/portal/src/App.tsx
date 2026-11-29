@@ -765,7 +765,7 @@ function PricingEligibilityWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice
 
 type MarketSample={code:string;name:string;currency:string;currencyName:string;region:string;banks:string[];status:"Preview"|"Planned"};
 const currencySymbols:Record<string,string>={
- NGN:"₦",GHS:"GH₵",KES:"KSh",ZAR:"R",GBP:"£",USD:"$",CAD:"C$",INR:"₹",AUD:"A$",NZD:"NZ$",EUR:"€",CHF:"CHF",SEK:"kr",DKK:"kr",PLN:"zł",JPY:"¥",SGD:"S$",MYR:"RM",PHP:"₱",BRL:"R$",MXN:"MX$",AED:"د.إ",SAR:"ر.س",EGP:"E£",MAD:"DH",TRY:"₺"
+ NGN:"₦",GHS:"GH₵",KES:"KSh",ZAR:"R",GBP:"£",USD:"$",CAD:"C$",INR:"₹",AUD:"A$",NZD:"NZ$",EUR:"€",CHF:"CHF",SEK:"kr",DKK:"kr",PLN:"zł",JPY:"¥",SGD:"S$",MYR:"RM",PHP:"₱",BRL:"R$",MXN:"MX$",AED:"د.إ",SAR:"ر.س",EGP:"E£",MAD:"DH",TRY:"₺",IDR:"Rp",THB:"฿",VND:"₫",KRW:"₩",CNY:"¥",HKD:"HK$",TWD:"NT$",PKR:"Rs",BDT:"৳",LKR:"Rs",UGX:"USh",TZS:"TSh",RWF:"RF",ZMW:"ZK",XOF:"CFA",XAF:"FCFA",BWP:"P",NAD:"N$",ETB:"Br",ILS:"₪",QAR:"ر.ق",BHD:"BD",KWD:"KD",OMR:"ر.ع",JOD:"JD",ARS:"$",CLP:"$",COP:"$",PEN:"S/",UYU:"$U"
 };
 const marketSamples:MarketSample[]=[
  {code:"NG",name:"Nigeria",currency:"NGN",currencyName:"Naira",region:"West Africa",banks:["Access Bank","First Bank of Nigeria","GTBank","United Bank for Africa","Zenith Bank","Kuda","Moniepoint"],status:"Preview"},
@@ -798,7 +798,38 @@ const marketSamples:MarketSample[]=[
  {code:"SA",name:"Saudi Arabia",currency:"SAR",currencyName:"Saudi riyal",region:"Middle East",banks:["Saudi National Bank","Al Rajhi Bank","Riyad Bank","Saudi Awwal Bank","Alinma Bank"],status:"Planned"},
  {code:"EG",name:"Egypt",currency:"EGP",currencyName:"Egyptian pound",region:"North Africa",banks:["National Bank of Egypt","Banque Misr","Commercial International Bank","QNB Alahli","AlexBank"],status:"Planned"},
  {code:"MA",name:"Morocco",currency:"MAD",currencyName:"Moroccan dirham",region:"North Africa",banks:["Attijariwafa Bank","Bank of Africa","Banque Centrale Populaire","CIH Bank"],status:"Planned"},
- {code:"TR",name:"Türkiye",currency:"TRY",currencyName:"Turkish lira",region:"West Asia",banks:["Ziraat Bankası","Türkiye İş Bankası","VakıfBank","Garanti BBVA","Akbank"],status:"Planned"}
+ {code:"TR",name:"Türkiye",currency:"TRY",currencyName:"Turkish lira",region:"West Asia",banks:["Ziraat Bankası","Türkiye İş Bankası","VakıfBank","Garanti BBVA","Akbank"],status:"Planned"},
+ {code:"ID",name:"Indonesia",currency:"IDR",currencyName:"Indonesian rupiah",region:"Southeast Asia",banks:["Bank Central Asia","Bank Mandiri","Bank Rakyat Indonesia","Bank Negara Indonesia","Bank Syariah Indonesia","Bank Jago","SeaBank Indonesia"],status:"Planned"},
+ {code:"TH",name:"Thailand",currency:"THB",currencyName:"Thai baht",region:"Southeast Asia",banks:["Bangkok Bank","Kasikornbank","Siam Commercial Bank","Krungthai Bank","Krungsri","ttb"],status:"Planned"},
+ {code:"VN",name:"Vietnam",currency:"VND",currencyName:"Vietnamese đồng",region:"Southeast Asia",banks:["Vietcombank","BIDV","VietinBank","MB Bank","Techcombank","TPBank"],status:"Planned"},
+ {code:"KR",name:"South Korea",currency:"KRW",currencyName:"South Korean won",region:"East Asia",banks:["KB Kookmin Bank","Shinhan Bank","Hana Bank","Woori Bank","KakaoBank","Toss Bank"],status:"Planned"},
+ {code:"CN",name:"China",currency:"CNY",currencyName:"Renminbi",region:"East Asia",banks:["Industrial and Commercial Bank of China","China Construction Bank","Agricultural Bank of China","Bank of China","China Merchants Bank"],status:"Planned"},
+ {code:"HK",name:"Hong Kong",currency:"HKD",currencyName:"Hong Kong dollar",region:"East Asia",banks:["HSBC Hong Kong","Bank of China (Hong Kong)","Hang Seng Bank","Standard Chartered Hong Kong","ZA Bank","Mox Bank"],status:"Planned"},
+ {code:"TW",name:"Taiwan",currency:"TWD",currencyName:"New Taiwan dollar",region:"East Asia",banks:["CTBC Bank","Cathay United Bank","Taiwan Cooperative Bank","E.SUN Bank","LINE Bank Taiwan"],status:"Planned"},
+ {code:"PK",name:"Pakistan",currency:"PKR",currencyName:"Pakistani rupee",region:"South Asia",banks:["HBL","National Bank of Pakistan","United Bank Limited","Meezan Bank","MCB Bank","Easypaisa","JazzCash"],status:"Planned"},
+ {code:"BD",name:"Bangladesh",currency:"BDT",currencyName:"Bangladeshi taka",region:"South Asia",banks:["Dutch-Bangla Bank","BRAC Bank","The City Bank","Eastern Bank","Islami Bank Bangladesh","bKash"],status:"Planned"},
+ {code:"LK",name:"Sri Lanka",currency:"LKR",currencyName:"Sri Lankan rupee",region:"South Asia",banks:["Bank of Ceylon","People's Bank","Commercial Bank of Ceylon","Hatton National Bank","Sampath Bank"],status:"Planned"},
+ {code:"UG",name:"Uganda",currency:"UGX",currencyName:"Ugandan shilling",region:"East Africa",banks:["Stanbic Bank Uganda","Centenary Bank","Absa Bank Uganda","DFCU Bank","Equity Bank Uganda"],status:"Planned"},
+ {code:"TZ",name:"Tanzania",currency:"TZS",currencyName:"Tanzanian shilling",region:"East Africa",banks:["CRDB Bank","NMB Bank","NBC Tanzania","Absa Bank Tanzania","Stanbic Bank Tanzania"],status:"Planned"},
+ {code:"RW",name:"Rwanda",currency:"RWF",currencyName:"Rwandan franc",region:"East Africa",banks:["Bank of Kigali","I&M Bank Rwanda","Equity Bank Rwanda","Cogebanque","BK Group"],status:"Planned"},
+ {code:"ZM",name:"Zambia",currency:"ZMW",currencyName:"Zambian kwacha",region:"Southern Africa",banks:["Zanaco","Stanbic Bank Zambia","Absa Bank Zambia","First National Bank Zambia","Indo Zambia Bank"],status:"Planned"},
+ {code:"SN",name:"Senegal",currency:"XOF",currencyName:"West African CFA franc",region:"West Africa",banks:["CBAO Groupe Attijariwafa","Société Générale Sénégal","Ecobank Sénégal","Banque Atlantique Sénégal","Orabank Sénégal"],status:"Planned"},
+ {code:"CI",name:"Côte d’Ivoire",currency:"XOF",currencyName:"West African CFA franc",region:"West Africa",banks:["Société Générale Côte d’Ivoire","Ecobank Côte d’Ivoire","NSIA Banque","Orange Bank Africa","Banque Atlantique"],status:"Planned"},
+ {code:"CM",name:"Cameroon",currency:"XAF",currencyName:"Central African CFA franc",region:"Central Africa",banks:["Afriland First Bank","Société Générale Cameroun","BICEC","Ecobank Cameroon","UBA Cameroon"],status:"Planned"},
+ {code:"BW",name:"Botswana",currency:"BWP",currencyName:"Botswana pula",region:"Southern Africa",banks:["First National Bank Botswana","Stanbic Bank Botswana","Absa Bank Botswana","Bank Gaborone"],status:"Planned"},
+ {code:"NA",name:"Namibia",currency:"NAD",currencyName:"Namibian dollar",region:"Southern Africa",banks:["Bank Windhoek","FNB Namibia","Standard Bank Namibia","Nedbank Namibia"],status:"Planned"},
+ {code:"ET",name:"Ethiopia",currency:"ETB",currencyName:"Ethiopian birr",region:"East Africa",banks:["Commercial Bank of Ethiopia","Awash Bank","Dashen Bank","Bank of Abyssinia","Cooperative Bank of Oromia"],status:"Planned"},
+ {code:"QA",name:"Qatar",currency:"QAR",currencyName:"Qatari riyal",region:"Middle East",banks:["Qatar National Bank","Commercial Bank of Qatar","Doha Bank","Qatar Islamic Bank","Dukhan Bank"],status:"Planned"},
+ {code:"BH",name:"Bahrain",currency:"BHD",currencyName:"Bahraini dinar",region:"Middle East",banks:["National Bank of Bahrain","Bank of Bahrain and Kuwait","Ahli United Bank","Bahrain Islamic Bank","ila Bank"],status:"Planned"},
+ {code:"KW",name:"Kuwait",currency:"KWD",currencyName:"Kuwaiti dinar",region:"Middle East",banks:["National Bank of Kuwait","Kuwait Finance House","Gulf Bank","Burgan Bank","Boubyan Bank"],status:"Planned"},
+ {code:"OM",name:"Oman",currency:"OMR",currencyName:"Omani rial",region:"Middle East",banks:["Bank Muscat","National Bank of Oman","Bank Dhofar","Sohar International","Ahli Bank"],status:"Planned"},
+ {code:"JO",name:"Jordan",currency:"JOD",currencyName:"Jordanian dinar",region:"West Asia",banks:["Arab Bank","Housing Bank for Trade and Finance","Jordan Kuwait Bank","Bank al Etihad","Cairo Amman Bank"],status:"Planned"},
+ {code:"IL",name:"Israel",currency:"ILS",currencyName:"Israeli new shekel",region:"West Asia",banks:["Bank Leumi","Bank Hapoalim","Israel Discount Bank","Mizrahi-Tefahot Bank","ONE ZERO"],status:"Planned"},
+ {code:"AR",name:"Argentina",currency:"ARS",currencyName:"Argentine peso",region:"South America",banks:["Banco Nación","Banco Galicia","Banco Santander Argentina","BBVA Argentina","Ualá"],status:"Planned"},
+ {code:"CL",name:"Chile",currency:"CLP",currencyName:"Chilean peso",region:"South America",banks:["BancoEstado","Banco de Chile","Banco Santander Chile","BCI","Banco Falabella"],status:"Planned"},
+ {code:"CO",name:"Colombia",currency:"COP",currencyName:"Colombian peso",region:"South America",banks:["Bancolombia","Banco de Bogotá","Davivienda","BBVA Colombia","Nequi"],status:"Planned"},
+ {code:"PE",name:"Peru",currency:"PEN",currencyName:"Peruvian sol",region:"South America",banks:["BCP","BBVA Perú","Interbank","Scotiabank Perú","Banco Pichincha"],status:"Planned"},
+ {code:"UY",name:"Uruguay",currency:"UYU",currencyName:"Uruguayan peso",region:"South America",banks:["Banco República","Banco Itaú Uruguay","Santander Uruguay","Scotiabank Uruguay"],status:"Planned"}
 ];
 function BankingCountryWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message:string)=>void}) {
  const [search,setSearch]=useState("");
