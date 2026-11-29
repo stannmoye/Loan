@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertCircle, ArrowDownRight, ArrowRight, Banknote, Bell, BriefcaseBusiness, CalendarDays, CheckCircle2, ClipboardCheck, KeyRound,
   ChevronDown, ChevronRight, CircleHelp, Clock3, FileCheck2, FileSearch, FileText, Filter,
-  Globe2, HandCoins, Home, Landmark, LayoutDashboard, Lock, Menu, Search, Settings, ShieldCheck,
+  Globe2, HandCoins, HeartHandshake, Home, Landmark, LayoutDashboard, Lock, Menu, Search, Settings, ShieldCheck,
   SlidersHorizontal, UserRound, Users, WalletCards, Workflow, X,
   Plus, ChevronUp, ChevronDown as ChevronDownIcon, ListChecks, Sparkles, Save,
   Mail, MessageSquare, Smartphone, Send
