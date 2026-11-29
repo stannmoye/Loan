@@ -51,7 +51,7 @@ function App({ applicationApi }: AppProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
-  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints">("cases");
+  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints" | "reconciliation">("cases");
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => sectionFromPath(window.location.pathname));
 
   useEffect(() => {
@@ -131,7 +131,7 @@ function App({ applicationApi }: AppProps = {}) {
             <span className="nav-section nav-section-spaced">FINANCIAL OPERATIONS</span>
             <button className={adminWorkspace === "disbursements" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "disbursements" ? "page" : undefined} onClick={() => { setAdminWorkspace("disbursements"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><Banknote size={17}/>Disbursement management</button>
             <button className="nav-item" onClick={() => navNotice("Collections management is not implemented. No payment requests or collection actions can be performed.")}><Activity size={17} />Collections</button>
-            <button className="nav-item" onClick={() => navNotice("Reconciliation is a planned finance control. No bank feeds, ledger entries or settlement records are connected.")}><Landmark size={17} />Reconciliation</button>
+            <button className={adminWorkspace === "reconciliation" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "reconciliation" ? "page" : undefined} onClick={() => { setAdminWorkspace("reconciliation"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><Landmark size={17} />Reconciliation oversight</button>
 
             <span className="nav-section nav-section-spaced">RISK & INVESTIGATIONS</span>
             <button className={adminWorkspace === "fraud" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "fraud" ? "page" : undefined} onClick={() => { setAdminWorkspace("fraud"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><ShieldCheck size={17} />Fraud & risk monitoring</button>
@@ -157,13 +157,13 @@ function App({ applicationApi }: AppProps = {}) {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : "Case overview"}</strong></div>
+          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : adminWorkspace === "reconciliation" ? "Ledger & reconciliation oversight" : "Case overview"}</strong></div>
           <div className="topbar-actions"><span className="preview-label"><span />Illustrative preview</span><button className={mode === "customer" && customerSection === "notifications" ? "icon-button notification-button top-notification-active" : "icon-button notification-button"} aria-label="Open notifications" aria-current={mode === "customer" && customerSection === "notifications" ? "page" : undefined} onClick={() => mode === "customer" ? changeCustomerSection("notifications") : navNotice("Operations notifications are not connected in this preview.")}><Bell size={18} /></button><div className="top-avatar">{mode === "customer" ? "SC" : "SO"}</div></div>
         </header>
         <div className="content-wrap">
           <div className="mode-switch" role="group" aria-label="Preview workspace"><button className={mode === "customer" ? "mode-active" : ""} onClick={() => changeMode("customer")}>Customer view</button><button className={mode === "operations" ? "mode-active" : ""} onClick={() => changeMode("operations")}>Operations view</button></div>
           {notice && <div className="notice-banner" role="status"><span>{notice}</span><button aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div>}
-          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
+          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "reconciliation" ? <ReconciliationWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
           <footer className="page-footer"><span>Northline is a product concept for a lending platform.</span><span>Illustrative interface · No live financial services</span></footer>
         </div>
         {mode === "customer" && <nav className="mobile-quick-nav" aria-label="Quick customer navigation">
@@ -1178,6 +1178,131 @@ function ComplaintsDisputesWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice
       <div className="complaint-governance-note"><Lock size={16}/><p><strong>Production recordkeeping is not present.</strong> A real service needs authenticated case ownership, secure correspondence, access controls, retention rules, a durable event history and market-specific complaint reporting.</p></div>
     </section>}
     <div className="complaint-footer"><span><ShieldCheck size={14}/> Customer protection · sample cases · fair review principles</span><button onClick={()=>previewAction("Complaints governance readiness review")}>Review governance readiness</button></div>
+  </section>;
+}
+
+type ReconciliationSample = {
+  id: string;
+  batch: string;
+  date: string;
+  source: string;
+  reference: string;
+  currency: string;
+  amount: string;
+  status: "Matched · sample" | "Unmatched · sample" | "Variance review" | "Pending source";
+  description: string;
+  note: string;
+};
+
+const reconciliationSamples: ReconciliationSample[] = [
+  {id:"RC-8208",batch:"RB-2026-1129",date:"29 Nov 2026",source:"Demo ledger feed",reference:"LED-884210",currency:"NGN",amount:"₦2,400,000",status:"Matched · sample",description:"Illustrative repayment allocation",note:"The demonstration ledger and clearing-feed references align. No actual account or settlement was checked."},
+  {id:"RC-8207",batch:"RB-2026-1129",date:"29 Nov 2026",source:"Synthetic clearing feed",reference:"CLR-884208",currency:"NGN",amount:"₦875,000",status:"Unmatched · sample",description:"Illustrative receipt with no paired ledger row",note:"This sample item has no matching ledger reference in the fixture. A real reviewer would confirm source completeness before investigating."},
+  {id:"RC-8206",batch:"RB-2026-1129",date:"29 Nov 2026",source:"Demo ledger feed",reference:"LED-884206",currency:"NGN",amount:"₦640,000",status:"Variance review",description:"Illustrative fee allocation difference",note:"The example displays a difference for review only. No fee was charged, collected or recalculated."},
+  {id:"RC-8205",batch:"RB-2026-1128",date:"28 Nov 2026",source:"Synthetic clearing feed",reference:"CLR-884105",currency:"GHS",amount:"GH₵185,000",status:"Matched · sample",description:"Illustrative vehicle finance funding record",note:"A sample pair demonstrates the matched state. No funds were sent and no bank statement was imported."},
+  {id:"RC-8204",batch:"RB-2026-1128",date:"28 Nov 2026",source:"Demo ledger feed",reference:"LED-884104",currency:"KES",amount:"KSh 64,000",status:"Pending source",description:"Illustrative source file not yet represented",note:"The sample waits for a second source. A real process must preserve the original file and identify its provenance."},
+  {id:"RC-8203",batch:"RB-2026-1127",date:"27 Nov 2026",source:"Synthetic clearing feed",reference:"CLR-883972",currency:"ZAR",amount:"R92,000",status:"Unmatched · sample",description:"Illustrative clearing entry awaiting review",note:"This is a deliberately unmatched example, not a failed or delayed customer payment."}
+];
+
+const reconciliationChecks = [
+  "Confirm the source, reporting period and file integrity",
+  "Verify currency, sign conventions and opening / closing balances",
+  "Match using approved references and documented tolerances",
+  "Investigate unmatched items without creating unsupported entries",
+  "Require independent review for adjustments and write-offs",
+  "Preserve the source, reviewer rationale and reconciliation history"
+];
+
+function ReconciliationWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message:string)=>void}) {
+  const [query,setQuery] = useState("");
+  const [statusFilter,setStatusFilter] = useState("All states");
+  const [selectedId,setSelectedId] = useState("RC-8208");
+  const [tab,setTab] = useState<"matching"|"controls"|"history">("matching");
+  const [checked,setChecked] = useState<string[]>([]);
+  const current = reconciliationSamples.find(item=>item.id===selectedId) || reconciliationSamples[0];
+  const filtered = reconciliationSamples.filter(item =>
+    (statusFilter==="All states" || item.status===statusFilter) &&
+    [item.id,item.batch,item.source,item.reference,item.currency,item.status,item.description].join(" ").toLowerCase().includes(query.toLowerCase())
+  );
+  const counts = {
+    matched: reconciliationSamples.filter(item=>item.status.startsWith("Matched")).length,
+    unmatched: reconciliationSamples.filter(item=>item.status.startsWith("Unmatched")).length,
+    variance: reconciliationSamples.filter(item=>item.status==="Variance review").length,
+    pending: reconciliationSamples.filter(item=>item.status==="Pending source").length
+  };
+  const statusClass = (value:string) => value.startsWith("Matched") ? "matched" : value.startsWith("Unmatched") ? "unmatched" : value==="Variance review" ? "variance" : "pending";
+  const previewAction = (action:string) => onNotice(action+" is disabled in this preview. No ledger, bank feed, payment or settlement data was changed.");
+  const toggleCheck = (step:string) => setChecked(previous=>previous.includes(step) ? previous.filter(item=>item!==step) : [...previous,step]);
+
+  return <section className="operations-page reconciliation-page">
+    <div className="page-heading staff-heading">
+      <div><div className="eyebrow">FINANCIAL CONTROL / LEDGER INTEGRITY</div><h1>Every entry accounted for.<br className="mobile-break"/> Every difference explained.</h1><p>Review illustrative reconciliation batches, trace source references and keep unmatched items visible until independently resolved.</p></div>
+      <button className="workflow-back-button" onClick={onBack}><ArrowRight size={15}/> Back to case overview</button>
+    </div>
+    <div className="recon-preview-notice"><span><Lock size={17}/></span><div><strong>Read-only reconciliation preview — no live financial data</strong><p>All batches, amounts, references and source feeds are synthetic. No bank connection, ledger posting, settlement, fee adjustment or customer balance is available here.</p></div><b>DEMO FEEDS</b></div>
+    <div className="recon-hero">
+      <div className="recon-hero-copy"><span className="eyebrow">RECONCILIATION CONTROL CENTRE</span><h2>Match with evidence, not assumption.</h2><p>A trustworthy close process separates source capture, matching, exception investigation and approval — while preserving a traceable path back to the original records.</p>
+        <div className="recon-hero-tags"><span><Landmark size={13}/> Source traceability</span><span><ShieldCheck size={13}/> Independent controls</span><span><FileSearch size={13}/> Exception visibility</span></div>
+      </div>
+      <div className="recon-hero-art"><div className="recon-orbit"><Landmark size={38}/><i><CheckCircle2 size={13}/></i></div><small>CONTROLLED CLOSE</small></div>
+    </div>
+    <div className="recon-metrics">
+      <article><span className="recon-metric-icon green"><CheckCircle2 size={17}/></span><small>Matched examples</small><strong>{counts.matched}</strong><em>Illustrative pairs only</em></article>
+      <article><span className="recon-metric-icon red"><AlertCircle size={17}/></span><small>Unmatched examples</small><strong>{counts.unmatched}</strong><em>Remain visible for review</em></article>
+      <article><span className="recon-metric-icon amber"><Activity size={17}/></span><small>Variance reviews</small><strong>{counts.variance}</strong><em>No automatic adjustment</em></article>
+      <article><span className="recon-metric-icon blue"><Clock3 size={17}/></span><small>Pending source</small><strong>{counts.pending}</strong><em>Waiting for a second fixture</em></article>
+    </div>
+    <div className="recon-tabs" role="tablist" aria-label="Reconciliation workspace sections">
+      <button className={tab==="matching"?"active":""} onClick={()=>setTab("matching")}><LayoutDashboard size={14}/> Matching queue</button>
+      <button className={tab==="controls"?"active":""} onClick={()=>setTab("controls")}><ClipboardCheck size={14}/> Control checklist</button>
+      <button className={tab==="history"?"active":""} onClick={()=>setTab("history")}><Activity size={14}/> Batch history</button>
+    </div>
+    {tab==="matching" && <div className="recon-work-grid">
+      <section className="recon-queue">
+        <div className="recon-section-head"><div><span className="eyebrow">SAMPLE RECONCILIATION REGISTER</span><h2>Exceptions and matching</h2></div><span>{filtered.length} of {reconciliationSamples.length} examples</span></div>
+        <div className="recon-filters">
+          <div className="recon-search"><Search size={14}/><input aria-label="Search reconciliation entries" placeholder="Search batch, reference or source" value={query} onChange={event=>setQuery(event.target.value)}/></div>
+          <select aria-label="Filter reconciliation status" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option>All states</option><option>Matched · sample</option><option>Unmatched · sample</option><option>Variance review</option><option>Pending source</option></select>
+        </div>
+        <div className="recon-table-wrap"><table className="recon-table"><thead><tr><th>ENTRY / BATCH</th><th>AMOUNT</th><th>STATE</th></tr></thead><tbody>
+          {filtered.map(item=><tr key={item.id} className={selectedId===item.id?"selected":""} onClick={()=>{setSelectedId(item.id);setChecked([]);}}><td><strong>{item.id}</strong><small>{item.batch} · {item.reference}</small><small>{item.source}</small></td><td><strong>{item.amount}</strong><small>{item.currency}</small></td><td><span className={"recon-status "+statusClass(item.status)}>{item.status}</span></td></tr>)}
+          {filtered.length===0 && <tr><td colSpan={3} className="recon-empty">No matching sample entries. Adjust the filter or search term.</td></tr>}
+        </tbody></table></div>
+        <div className="recon-queue-foot"><span><ShieldCheck size={13}/> Synthetic source records only</span><span>Batch sample · RB-2026-1129</span></div>
+      </section>
+      <aside className="recon-detail">
+        <div className="recon-section-head"><div><span className="eyebrow">SELECTED SAMPLE ENTRY</span><h2>{current.id}</h2></div><b className={"recon-status "+statusClass(current.status)}>{current.status}</b></div>
+        <div className="recon-entry-title"><span><Banknote size={17}/></span><div><h3>{current.description}</h3><small>{current.batch} · {current.date}</small></div></div>
+        <div className="recon-amount-card"><small>ILLUSTRATIVE VALUE · {current.currency}</small><strong>{current.amount}</strong><span>Display only · not an account balance</span></div>
+        <div className="recon-detail-fields"><div><span>Source feed</span><strong>{current.source}</strong></div><div><span>Source reference</span><strong>{current.reference}</strong></div><div><span>Batch date</span><strong>{current.date}</strong></div><div><span>Review state</span><strong>{current.status}</strong></div></div>
+        <div className="recon-rationale"><strong><FileSearch size={14}/> Reviewer context</strong><p>{current.note}</p></div>
+        <div className="recon-disabled-actions"><button onClick={()=>previewAction("Investigate unmatched item")}>Investigate item</button><button onClick={()=>previewAction("Request independent approval")}>Request approval</button></div>
+        <small className="recon-disabled-note">Matching, adjustment, approval and ledger posting are not connected.</small>
+      </aside>
+    </div>}
+    {tab==="controls" && <section className="recon-controls">
+      <div className="recon-section-head"><div><span className="eyebrow">CLOSE CONTROL FRAMEWORK</span><h2>Reconciliation readiness checklist</h2></div><span>{checked.length} of {reconciliationChecks.length} reviewed</span></div>
+      <p className="recon-controls-intro">A complete reconciliation needs two independently sourced views, clear matching rules, a documented exception path and accountable sign-off.</p>
+      <div className="recon-checklist">{reconciliationChecks.map((step,index)=><button key={step} className={checked.includes(step)?"recon-check-step checked":"recon-check-step"} onClick={()=>toggleCheck(step)}><span>{checked.includes(step)?<CheckCircle2 size={17}/>:<span>{index+1}</span>}</span><strong>{step}</strong><i>{checked.includes(step)?"Marked in this preview":"Mark reviewed"}</i></button>)}</div>
+      <div className="recon-principles">
+        <article><span><Lock size={16}/></span><div><strong>Immutable source capture</strong><p>Keep the original source file, checksum, import metadata and a durable link to every derived entry.</p></div></article>
+        <article><span><Users size={16}/></span><div><strong>Maker-checker separation</strong><p>The person preparing a correction should not independently approve the same financial adjustment.</p></div></article>
+        <article><span><ShieldCheck size={16}/></span><div><strong>Controlled adjustments</strong><p>Every adjustment needs a permitted reason, supporting evidence, delegated authority and audit event.</p></div></article>
+        <article><span><Activity size={16}/></span><div><strong>Exception ageing</strong><p>Track the age and owner of unresolved differences. Never hide, net off or auto-write-off an unmatched item.</p></div></article>
+      </div>
+      <div className="recon-governance-note"><AlertCircle size={16}/><p><strong>No plug entries.</strong> Differences must be investigated against authorised evidence. Do not invent balancing values or post an adjustment solely to make a batch appear complete.</p></div>
+      <button className="recon-review-button" onClick={()=>previewAction("Save reconciliation checklist")}>Save checklist preview <ArrowRight size={14}/></button>
+    </section>}
+    {tab==="history" && <section className="recon-history">
+      <div className="recon-section-head"><div><span className="eyebrow">ILLUSTRATIVE BATCH EVENTS</span><h2>Reconciliation run history</h2></div><span>Sample events · no live settlement history</span></div>
+      <div className="recon-timeline">
+        <article><span className="recon-timeline-icon blue"><FileSearch size={14}/></span><div><strong>Sample source batch received</strong><p>RB-2026-1129 demonstrates a source-capture event with a traceable batch reference.</p><small>29 Nov 2026 · 09:05 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="recon-timeline-icon amber"><AlertCircle size={14}/></span><div><strong>Unmatched sample identified</strong><p>RC-8207 remains visible for investigation; no ledger entry was created to force a match.</p><small>29 Nov 2026 · 09:14 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="recon-timeline-icon violet"><Users size={14}/></span><div><strong>Independent review requested</strong><p>RC-8206 demonstrates a second-person review checkpoint for a sample variance.</p><small>29 Nov 2026 · 09:22 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="recon-timeline-icon green"><CheckCircle2 size={14}/></span><div><strong>Sample pair matched</strong><p>RC-8208 demonstrates a matched display state; no statement or ledger was accessed.</p><small>29 Nov 2026 · 09:30 · Synthetic event</small></div><b>Preview</b></article>
+      </div>
+      <div className="recon-governance-note"><Lock size={16}/><p><strong>Production reconciliation is not enabled.</strong> A real implementation needs authenticated source integrations, transaction-level idempotency, currency-aware balancing, approved tolerances, durable journal controls and independent financial sign-off.</p></div>
+    </section>}
+    <div className="recon-footer"><span><ShieldCheck size={14}/> Read-only sample data · controlled reconciliation principles</span><button onClick={()=>previewAction("Reconciliation governance review")}>Review close readiness</button></div>
   </section>;
 }
 
