@@ -51,7 +51,7 @@ function App({ applicationApi }: AppProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
-  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud">("cases");
+  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints">("cases");
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => sectionFromPath(window.location.pathname));
 
   useEffect(() => {
@@ -135,6 +135,7 @@ function App({ applicationApi }: AppProps = {}) {
 
             <span className="nav-section nav-section-spaced">RISK & INVESTIGATIONS</span>
             <button className={adminWorkspace === "fraud" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "fraud" ? "page" : undefined} onClick={() => { setAdminWorkspace("fraud"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><ShieldCheck size={17} />Fraud & risk monitoring</button>
+            <button className={adminWorkspace === "complaints" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "complaints" ? "page" : undefined} onClick={() => { setAdminWorkspace("complaints"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><MessageSquare size={17} />Complaints & disputes</button>
 
             <span className="nav-section nav-section-spaced">PEOPLE, INSIGHTS & SETTINGS</span>
             <button className={adminWorkspace === "staff" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "staff" ? "page" : undefined} onClick={() => { setAdminWorkspace("staff"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><Users size={17} />Staff & roles</button>
@@ -156,13 +157,13 @@ function App({ applicationApi }: AppProps = {}) {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : "Case overview"}</strong></div>
+          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : "Case overview"}</strong></div>
           <div className="topbar-actions"><span className="preview-label"><span />Illustrative preview</span><button className={mode === "customer" && customerSection === "notifications" ? "icon-button notification-button top-notification-active" : "icon-button notification-button"} aria-label="Open notifications" aria-current={mode === "customer" && customerSection === "notifications" ? "page" : undefined} onClick={() => mode === "customer" ? changeCustomerSection("notifications") : navNotice("Operations notifications are not connected in this preview.")}><Bell size={18} /></button><div className="top-avatar">{mode === "customer" ? "SC" : "SO"}</div></div>
         </header>
         <div className="content-wrap">
           <div className="mode-switch" role="group" aria-label="Preview workspace"><button className={mode === "customer" ? "mode-active" : ""} onClick={() => changeMode("customer")}>Customer view</button><button className={mode === "operations" ? "mode-active" : ""} onClick={() => changeMode("operations")}>Operations view</button></div>
           {notice && <div className="notice-banner" role="status"><span>{notice}</span><button aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div>}
-          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
+          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
           <footer className="page-footer"><span>Northline is a product concept for a lending platform.</span><span>Illustrative interface · No live financial services</span></footer>
         </div>
         {mode === "customer" && <nav className="mobile-quick-nav" aria-label="Quick customer navigation">
@@ -995,6 +996,188 @@ function FraudRiskWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message
       <div className="risk-governance-note"><Lock size={16}/><p><strong>Production audit controls are not present.</strong> A real implementation needs tamper-evident event storage, actor identity, timestamps, versioned reasons, access controls, retention rules and independent review.</p></div>
     </section>}
     <div className="risk-footer"><span><ShieldCheck size={14}/> Explainable examples · synthetic data · human-led review</span><button onClick={()=>previewAction("Risk governance readiness review")}>Review governance readiness</button></div>
+  </section>;
+}
+
+type ComplaintCase = {
+  id: string;
+  reference: string;
+  subject: string;
+  category: "Service experience" | "Payment query" | "Documentation" | "Communication" | "Application handling";
+  channel: "In-app · demo" | "Email · demo" | "Phone · demo";
+  received: string;
+  status: "Acknowledged" | "Investigating" | "Awaiting response" | "Resolved · sample" | "Appeal requested";
+  priority: "Priority" | "Standard" | "Low";
+  target: string;
+  owner: string;
+  summary: string;
+  nextStep: string;
+};
+
+const complaintSamples: ComplaintCase[] = [
+  {
+    id: "CP-4108", reference: "CASE-1042", subject: "Request for a clearer application update",
+    category: "Communication", channel: "In-app · demo", received: "29 Nov 2026 · 09:18",
+    status: "Acknowledged", priority: "Standard", target: "2 business days",
+    owner: "Customer care desk A",
+    summary: "A fictional customer asks for a clearer explanation of the current application stage and what happens next.",
+    nextStep: "Prepare a plain-language status explanation and confirm the information is consistent with the case record."
+  },
+  {
+    id: "CP-4107", reference: "CASE-1038", subject: "Question about an illustrative repayment entry",
+    category: "Payment query", channel: "Email · demo", received: "28 Nov 2026 · 14:32",
+    status: "Investigating", priority: "Priority", target: "1 business day",
+    owner: "Servicing review desk",
+    summary: "A sample query asks how a demonstration repayment line should be interpreted. No live payment or account record exists.",
+    nextStep: "Check the source information in an authorised servicing system before preparing a response."
+  },
+  {
+    id: "CP-4106", reference: "CASE-1031", subject: "Document requirement needs clarification",
+    category: "Documentation", channel: "In-app · demo", received: "27 Nov 2026 · 11:06",
+    status: "Awaiting response", priority: "Standard", target: "3 business days",
+    owner: "Customer care desk B",
+    summary: "A fictional customer requests clarification about an example evidence requirement shown in the portal.",
+    nextStep: "Explain the purpose of the requirement and offer an accessible alternative route where policy permits."
+  },
+  {
+    id: "CP-4105", reference: "CASE-1029", subject: "Request to review a previous service response",
+    category: "Service experience", channel: "Phone · demo", received: "26 Nov 2026 · 16:20",
+    status: "Appeal requested", priority: "Priority", target: "Independent review",
+    owner: "Resolution oversight",
+    summary: "A sample customer requests a second review after an illustrative response did not address the original concern.",
+    nextStep: "Route the case to a reviewer who was not responsible for the original response and preserve both explanations."
+  },
+  {
+    id: "CP-4104", reference: "CASE-1024", subject: "Application handling query closed with explanation",
+    category: "Application handling", channel: "Email · demo", received: "25 Nov 2026 · 10:44",
+    status: "Resolved · sample", priority: "Low", target: "Completed · sample",
+    owner: "Customer care desk C",
+    summary: "A fictional example was closed after a plain-language explanation and a documented confirmation step.",
+    nextStep: "Retain the example resolution record and leave the customer's access to the review route visible."
+  }
+];
+
+const complaintReviewSteps = [
+  "Acknowledge receipt and explain the available contact route",
+  "Restate the concern in neutral language and confirm the scope",
+  "Check relevant records using authorised, minimum-necessary access",
+  "Explain findings, uncertainty and any proposed corrective action",
+  "Offer independent review or appeal where the person remains dissatisfied",
+  "Record the outcome, rationale and any follow-up commitment"
+];
+
+function ComplaintsDisputesWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message:string)=>void}) {
+  const [query,setQuery] = useState("");
+  const [statusFilter,setStatusFilter] = useState("All statuses");
+  const [categoryFilter,setCategoryFilter] = useState("All categories");
+  const [selectedId,setSelectedId] = useState("CP-4108");
+  const [tab,setTab] = useState<"queue"|"resolution"|"history">("queue");
+  const [reviewed,setReviewed] = useState<string[]>([]);
+  const current = complaintSamples.find(item=>item.id===selectedId) || complaintSamples[0];
+  const filtered = complaintSamples.filter(item =>
+    (statusFilter==="All statuses" || item.status===statusFilter) &&
+    (categoryFilter==="All categories" || item.category===categoryFilter) &&
+    [item.id,item.reference,item.subject,item.category,item.channel,item.owner,item.status].join(" ").toLowerCase().includes(query.toLowerCase())
+  );
+  const counts = {
+    open: complaintSamples.filter(item=>item.status==="Acknowledged" || item.status==="Investigating" || item.status==="Awaiting response").length,
+    priority: complaintSamples.filter(item=>item.priority==="Priority").length,
+    appeals: complaintSamples.filter(item=>item.status==="Appeal requested").length,
+    resolved: complaintSamples.filter(item=>item.status.startsWith("Resolved")).length
+  };
+  const statusClass = (value:string) => value==="Appeal requested" ? "appeal" : value==="Investigating" ? "investigating" : value==="Awaiting response" ? "waiting" : value.startsWith("Resolved") ? "resolved" : "acknowledged";
+  const priorityClass = (value:string) => value==="Priority" ? "priority" : value==="Standard" ? "standard" : "low";
+  const previewAction = (action:string) => onNotice(action+" is a preview only. No complaint, customer record, response or notification was changed.");
+  const toggleReviewed = (step:string) => setReviewed(previous=>previous.includes(step) ? previous.filter(item=>item!==step) : [...previous,step]);
+
+  return <section className="operations-page complaints-page">
+    <div className="page-heading staff-heading">
+      <div><div className="eyebrow">CUSTOMER PROTECTION / SERVICE RESOLUTION</div><h1>Every concern deserves<br className="mobile-break"/> a fair review.</h1><p>Organise customer concerns, preserve a clear case history and make independent review routes visible at every stage.</p></div>
+      <button className="workflow-back-button" onClick={onBack}><ArrowRight size={15}/> Back to case overview</button>
+    </div>
+    <div className="complaint-preview-notice">
+      <span><ShieldCheck size={17}/></span>
+      <div><strong>Illustrative complaints workspace — no live cases</strong><p>All cases, messages, dates and staff names are fictional. No customer correspondence, regulatory submission, payment dispute or service action is connected.</p></div>
+      <b>DEMO DATA</b>
+    </div>
+    <div className="complaint-hero">
+      <div className="complaint-hero-copy"><span className="eyebrow">CUSTOMER CARE & RESOLUTION CENTRE</span><h2>Listen carefully. Resolve fairly.</h2><p>A structured process keeps the concern, evidence, explanation and outcome connected — with clear ownership and a route to independent review.</p>
+        <div className="complaint-hero-tags"><span><MessageSquare size={13}/> Clear acknowledgement</span><span><Clock3 size={13}/> Visible service targets</span><span><ShieldCheck size={13}/> Independent review path</span></div>
+      </div>
+      <div className="complaint-hero-art"><div className="complaint-orbit"><MessageSquare size={39}/><i><CheckCircle2 size={13}/></i></div><small>FAIRNESS BY DESIGN</small></div>
+    </div>
+    <div className="complaint-metrics">
+      <article><span className="complaint-metric-icon blue"><MessageSquare size={17}/></span><small>Open sample cases</small><strong>{counts.open}</strong><em>Not live customer complaints</em></article>
+      <article><span className="complaint-metric-icon amber"><Clock3 size={17}/></span><small>Priority examples</small><strong>{counts.priority}</strong><em>Illustrative internal attention flags</em></article>
+      <article><span className="complaint-metric-icon violet"><Users size={17}/></span><small>Appeal requested</small><strong>{counts.appeals}</strong><em>Independent review pathway</em></article>
+      <article><span className="complaint-metric-icon green"><CheckCircle2 size={17}/></span><small>Resolved examples</small><strong>{counts.resolved}</strong><em>Sample state only</em></article>
+    </div>
+    <div className="complaint-tabs" role="tablist" aria-label="Complaints workspace sections">
+      <button className={tab==="queue"?"active":""} onClick={()=>setTab("queue")}><LayoutDashboard size={14}/> Case queue</button>
+      <button className={tab==="resolution"?"active":""} onClick={()=>setTab("resolution")}><ClipboardCheck size={14}/> Resolution framework</button>
+      <button className={tab==="history"?"active":""} onClick={()=>setTab("history")}><Activity size={14}/> Case history</button>
+    </div>
+    {tab==="queue" && <div className="complaint-work-grid">
+      <section className="complaint-queue">
+        <div className="complaint-section-head"><div><span className="eyebrow">SAMPLE COMPLAINT REGISTER</span><h2>Customer concern queue</h2></div><span>{filtered.length} of {complaintSamples.length} examples</span></div>
+        <div className="complaint-filters">
+          <div className="complaint-search"><Search size={14}/><input aria-label="Search complaint cases" placeholder="Search case, concern or owner" value={query} onChange={event=>setQuery(event.target.value)}/></div>
+          <select aria-label="Filter complaint status" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option>All statuses</option><option>Acknowledged</option><option>Investigating</option><option>Awaiting response</option><option>Appeal requested</option><option>Resolved · sample</option></select>
+          <select aria-label="Filter complaint category" value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}><option>All categories</option><option>Service experience</option><option>Payment query</option><option>Documentation</option><option>Communication</option><option>Application handling</option></select>
+        </div>
+        <div className="complaint-list">
+          {filtered.map(item=><button key={item.id} className={selectedId===item.id?"complaint-row selected":"complaint-row"} onClick={()=>{setSelectedId(item.id);setReviewed([]);}}>
+            <span className="complaint-row-icon"><MessageSquare size={15}/></span>
+            <span className="complaint-row-main"><strong>{item.subject}</strong><small>{item.id} · {item.reference} · {item.category}</small><em>{item.received} · {item.channel}</em></span>
+            <span className="complaint-row-meta"><b className={"complaint-priority "+priorityClass(item.priority)}>{item.priority}</b><i className={"complaint-status "+statusClass(item.status)}>{item.status}</i></span>
+            <ChevronRight size={15}/>
+          </button>)}
+          {filtered.length===0 && <div className="complaint-empty"><Search size={19}/><strong>No matching sample cases</strong><span>Change the search term or filters to see the demonstration queue.</span></div>}
+        </div>
+        <div className="complaint-queue-foot"><span><ShieldCheck size={13}/> Fictional case records only</span><span>Sample queue · 29 Nov 2026</span></div>
+      </section>
+      <aside className="complaint-detail">
+        <div className="complaint-section-head"><div><span className="eyebrow">SELECTED SAMPLE CASE</span><h2>{current.id}</h2></div><b className={"complaint-status "+statusClass(current.status)}>{current.status}</b></div>
+        <div className="complaint-detail-title"><span className="complaint-title-icon"><MessageSquare size={17}/></span><div><h3>{current.subject}</h3><span>{current.category} · {current.channel}</span></div></div>
+        <div className="complaint-detail-priority"><span>Attention level</span><b className={"complaint-priority "+priorityClass(current.priority)}>{current.priority}</b></div>
+        <p className="complaint-summary">{current.summary}</p>
+        <div className="complaint-detail-fields">
+          <div><span>Linked sample case</span><strong>{current.reference}</strong></div>
+          <div><span>Received</span><strong>{current.received}</strong></div>
+          <div><span>Assigned desk</span><strong>{current.owner}</strong></div>
+          <div><span>Service target</span><strong>{current.target}</strong></div>
+        </div>
+        <div className="complaint-next-step"><strong><ArrowRight size={14}/> Suggested next step</strong><p>{current.nextStep}</p></div>
+        <div className="complaint-detail-actions"><button onClick={()=>previewAction("Assign complaint owner")}><UserRound size={13}/> Assign owner</button><button onClick={()=>previewAction("Open independent review")}><ShieldCheck size={13}/> Request review</button></div>
+        <small className="complaint-disabled-note">Ownership, case updates, customer replies and review decisions are not connected.</small>
+      </aside>
+    </div>}
+    {tab==="resolution" && <section className="complaint-resolution">
+      <div className="complaint-section-head"><div><span className="eyebrow">CONSISTENT CUSTOMER CARE</span><h2>Resolution checklist</h2></div><span>{reviewed.length} of {complaintReviewSteps.length} reviewed in this preview</span></div>
+      <p className="complaint-resolution-intro">A fair process records what the customer raised, what was checked, the explanation provided and how the person can challenge an outcome.</p>
+      <div className="complaint-checklist">
+        {complaintReviewSteps.map((step,index)=><button key={step} className={reviewed.includes(step)?"complaint-check-step checked":"complaint-check-step"} onClick={()=>toggleReviewed(step)}><span>{reviewed.includes(step)?<CheckCircle2 size={17}/>:<span>{index+1}</span>}</span><strong>{step}</strong><i>{reviewed.includes(step)?"Marked in this preview":"Mark reviewed"}</i></button>)}
+      </div>
+      <div className="complaint-principles">
+        <article><span><Users size={16}/></span><div><strong>Independent handling</strong><p>Where appropriate, a second reviewer should not be the person whose earlier action is being challenged.</p></div></article>
+        <article><span><FileSearch size={16}/></span><div><strong>Evidence and explanation</strong><p>Separate verified facts from assumptions and explain the outcome in language the customer can understand.</p></div></article>
+        <article><span><Clock3 size={16}/></span><div><strong>Clear service targets</strong><p>Track internal response goals transparently. Applicable legal deadlines must be configured and reviewed for each market.</p></div></article>
+        <article><span><ShieldCheck size={16}/></span><div><strong>Accessible review route</strong><p>Make correction, appeal and external escalation information easy to find without discouraging a complaint.</p></div></article>
+      </div>
+      <div className="complaint-governance-note"><AlertCircle size={16}/><p><strong>Do not close by default.</strong> A case should not be marked resolved merely because a target date passed. Record the customer's concern, the reason for the outcome and any remaining disagreement.</p></div>
+      <button className="complaint-review-button" onClick={()=>previewAction("Save resolution checklist")}>Save checklist preview <ArrowRight size={14}/></button>
+    </section>}
+    {tab==="history" && <section className="complaint-history">
+      <div className="complaint-section-head"><div><span className="eyebrow">ILLUSTRATIVE CASE EVENTS</span><h2>Customer care timeline</h2></div><span>Sample events · not an immutable audit log</span></div>
+      <div className="complaint-timeline">
+        <article><span className="complaint-timeline-icon blue"><MessageSquare size={14}/></span><div><strong>Concern received</strong><p>CP-4108 was created to demonstrate a traceable acknowledgement path.</p><small>29 Nov 2026 · 09:18 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="complaint-timeline-icon amber"><FileSearch size={14}/></span><div><strong>Source context requested</strong><p>CP-4107 demonstrates a servicing-information review checkpoint.</p><small>28 Nov 2026 · 14:32 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="complaint-timeline-icon violet"><Users size={14}/></span><div><strong>Independent review requested</strong><p>CP-4105 illustrates a second-review path for an unresolved concern.</p><small>26 Nov 2026 · 16:20 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="complaint-timeline-icon green"><CheckCircle2 size={14}/></span><div><strong>Sample resolution recorded</strong><p>CP-4104 demonstrates an explained outcome and a visible continuing review route.</p><small>25 Nov 2026 · 10:44 · Synthetic event</small></div><b>Preview</b></article>
+      </div>
+      <div className="complaint-governance-note"><Lock size={16}/><p><strong>Production recordkeeping is not present.</strong> A real service needs authenticated case ownership, secure correspondence, access controls, retention rules, a durable event history and market-specific complaint reporting.</p></div>
+    </section>}
+    <div className="complaint-footer"><span><ShieldCheck size={14}/> Customer protection · sample cases · fair review principles</span><button onClick={()=>previewAction("Complaints governance readiness review")}>Review governance readiness</button></div>
   </section>;
 }
 
