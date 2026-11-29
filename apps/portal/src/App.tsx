@@ -609,7 +609,6 @@ function AnalyticsWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message
   const totalApplications=series.applications.reduce((sum,value)=>sum+value,0);
   const totalApprovals=series.approvals.reduce((sum,value)=>sum+value,0);
   const maxApplications=Math.max(...series.applications);
-  const maxVolume=Math.max(...series.volume);
   const periodLabel=period==="30 days"?"vs previous 30 days":period==="90 days"?"vs previous 90 days":"vs previous 12 months";
   const formatCount=(value:number)=>Math.round(value).toLocaleString("en-NG");
   const reportAction=()=>onNotice("Report export is unavailable in this preview. Production exports must enforce role permissions, data minimisation, masking and an auditable download event.");
