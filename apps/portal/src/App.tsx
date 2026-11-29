@@ -51,7 +51,7 @@ function App({ applicationApi }: AppProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
-  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints" | "reconciliation">("cases");
+  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints" | "reconciliation" | "audit">("cases");
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => sectionFromPath(window.location.pathname));
 
   useEffect(() => {
@@ -144,7 +144,7 @@ function App({ applicationApi }: AppProps = {}) {
             <button className="nav-item" onClick={() => navNotice("Country, currency and banking configuration is a planned area. No bank account details or live bank connections are supported.")}><Globe2 size={17} />Country & banking setup</button>
             <button className={adminSettingsOpen ? "nav-item active" : "nav-item"} onClick={() => { setAdminSettingsOpen(true); setMobileOpen(false); setNotice(""); }}><Settings size={17} />Platform settings</button>
             <button className={adminSettingsOpen ? "nav-item active" : "nav-item"} onClick={() => { setAdminSettingsOpen(true); setMobileOpen(false); setNotice(""); }}><KeyRound size={17} />Secrets & API keys</button>
-            <button className="nav-item" onClick={() => navNotice("Access and immutable audit controls require the production identity, authorization and audit services before activation.")}><ShieldCheck size={17} />Access & audit</button>
+            <button className={adminWorkspace === "audit" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "audit" ? "page" : undefined} onClick={() => { setAdminWorkspace("audit"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><ShieldCheck size={17} />Access & audit centre</button>
           </>}
         </nav>
         <div className="sidebar-bottom">
@@ -157,13 +157,13 @@ function App({ applicationApi }: AppProps = {}) {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : adminWorkspace === "reconciliation" ? "Ledger & reconciliation oversight" : "Case overview"}</strong></div>
+          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : adminWorkspace === "reconciliation" ? "Ledger & reconciliation oversight" : adminWorkspace === "audit" ? "Access & audit centre" : "Case overview"}</strong></div>
           <div className="topbar-actions"><span className="preview-label"><span />Illustrative preview</span><button className={mode === "customer" && customerSection === "notifications" ? "icon-button notification-button top-notification-active" : "icon-button notification-button"} aria-label="Open notifications" aria-current={mode === "customer" && customerSection === "notifications" ? "page" : undefined} onClick={() => mode === "customer" ? changeCustomerSection("notifications") : navNotice("Operations notifications are not connected in this preview.")}><Bell size={18} /></button><div className="top-avatar">{mode === "customer" ? "SC" : "SO"}</div></div>
         </header>
         <div className="content-wrap">
           <div className="mode-switch" role="group" aria-label="Preview workspace"><button className={mode === "customer" ? "mode-active" : ""} onClick={() => changeMode("customer")}>Customer view</button><button className={mode === "operations" ? "mode-active" : ""} onClick={() => changeMode("operations")}>Operations view</button></div>
           {notice && <div className="notice-banner" role="status"><span>{notice}</span><button aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div>}
-          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "reconciliation" ? <ReconciliationWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
+          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "reconciliation" ? <ReconciliationWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "audit" ? <AuditGovernanceWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
           <footer className="page-footer"><span>Northline is a product concept for a lending platform.</span><span>Illustrative interface · No live financial services</span></footer>
         </div>
         {mode === "customer" && <nav className="mobile-quick-nav" aria-label="Quick customer navigation">
@@ -1303,6 +1303,139 @@ function ReconciliationWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(me
       <div className="recon-governance-note"><Lock size={16}/><p><strong>Production reconciliation is not enabled.</strong> A real implementation needs authenticated source integrations, transaction-level idempotency, currency-aware balancing, approved tolerances, durable journal controls and independent financial sign-off.</p></div>
     </section>}
     <div className="recon-footer"><span><ShieldCheck size={14}/> Read-only sample data · controlled reconciliation principles</span><button onClick={()=>previewAction("Reconciliation governance review")}>Review close readiness</button></div>
+  </section>;
+}
+
+type AuditSample = {
+  id: string;
+  time: string;
+  actor: string;
+  role: string;
+  action: string;
+  area: string;
+  reference: string;
+  level: "Control event" | "Review event" | "Information";
+  result: string;
+  detail: string;
+  reason: string;
+};
+
+const auditSamples: AuditSample[] = [
+  {id:"EVT-9008",time:"29 Nov 2026 · 10:22:14",actor:"Operator A · sample",role:"Operations manager · demo",action:"Workflow stage configuration previewed",area:"Workflow Studio",reference:"WF-DEMO-006",level:"Control event",result:"Preview only · no configuration published",detail:"A sample workflow stage was reordered in a local demonstration state.",reason:"Illustrates versioned workflow governance and the need to record who proposed and approved a change."},
+  {id:"EVT-9007",time:"29 Nov 2026 · 09:54:02",actor:"Reviewer B · sample",role:"Document reviewer · demo",action:"Evidence record opened",area:"Document Oversight",reference:"DOC-DEMO-014",level:"Review event",result:"Read-only sample view",detail:"A fictional evidence metadata record was opened in the review workspace.",reason:"Shows how a production audit should capture purpose-limited access to sensitive evidence without copying document contents into logs."},
+  {id:"EVT-9006",time:"29 Nov 2026 · 09:31:48",actor:"Operator C · sample",role:"Case reviewer · demo",action:"Permission boundary displayed",area:"Staff & Roles",reference:"ROLE-DEMO-003",level:"Control event",result:"No role or permission changed",detail:"The role matrix displayed a restricted funding capability for demonstration.",reason:"Privileged access should be granted only to an authorised role, for a defined purpose and with reviewable approval."},
+  {id:"EVT-9005",time:"29 Nov 2026 · 09:08:16",actor:"Operator A · sample",role:"Operations manager · demo",action:"Notification template previewed",area:"Communications",reference:"MSG-DEMO-021",level:"Information",result:"No message sent",detail:"A sample notification template was opened without activating a provider or delivery route.",reason:"Communication previews should remain distinct from actual sends and should preserve customer consent and channel preferences."},
+  {id:"EVT-9004",time:"28 Nov 2026 · 16:45:30",actor:"Funding desk A · sample",role:"Funding preparer · demo",action:"Dual-approval checkpoint displayed",area:"Disbursement Management",reference:"FUND-DEMO-008",level:"Control event",result:"No approval or release occurred",detail:"A fictional funding request displayed the required independent approval path.",reason:"Preparation, approval and release should be separated; sensitive actions need verified identity and auditable authorisation."},
+  {id:"EVT-9003",time:"28 Nov 2026 · 14:12:09",actor:"Finance reviewer · sample",role:"Reconciliation reviewer · demo",action:"Unmatched item highlighted",area:"Reconciliation",reference:"RC-DEMO-027",level:"Review event",result:"No ledger adjustment created",detail:"A sample unmatched entry was selected for investigation.",reason:"A mismatch must remain visible until source evidence is checked and an authorised reviewer documents the resolution."}
+];
+
+const auditSafeguards = [
+  {name:"Strong actor identity",description:"Bind each event to a verified person or service identity and preserve the authentication context.",state:"Production prerequisite"},
+  {name:"Least-privilege access",description:"Grant only the minimum capability required for a defined role and purpose.",state:"Policy baseline"},
+  {name:"Maker-checker separation",description:"Prevent one person from preparing and approving the same privileged financial change.",state:"Control requirement"},
+  {name:"Tamper-evident history",description:"Protect event ordering, integrity evidence, retention and independent access to audit records.",state:"Production prerequisite"},
+  {name:"Privacy-aware event detail",description:"Record references and outcomes without placing identity documents, credentials or unnecessary personal data in logs.",state:"Policy baseline"},
+  {name:"Monitored exceptions",description:"Review unusual access, failed authorisation and emergency access through a documented incident process.",state:"Control requirement"}
+];
+
+function AuditGovernanceWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message:string)=>void}) {
+  const [query,setQuery] = useState("");
+  const [levelFilter,setLevelFilter] = useState("All event levels");
+  const [areaFilter,setAreaFilter] = useState("All areas");
+  const [selectedId,setSelectedId] = useState("EVT-9008");
+  const [tab,setTab] = useState<"events"|"access"|"controls">("events");
+  const current = auditSamples.find(item=>item.id===selectedId) || auditSamples[0];
+  const filtered = auditSamples.filter(item =>
+    (levelFilter==="All event levels" || item.level===levelFilter) &&
+    (areaFilter==="All areas" || item.area===areaFilter) &&
+    [item.id,item.actor,item.role,item.action,item.area,item.reference,item.result].join(" ").toLowerCase().includes(query.toLowerCase())
+  );
+  const counts = {
+    control: auditSamples.filter(item=>item.level==="Control event").length,
+    review: auditSamples.filter(item=>item.level==="Review event").length,
+    information: auditSamples.filter(item=>item.level==="Information").length,
+    areas: new Set(auditSamples.map(item=>item.area)).size
+  };
+  const levelClass = (value:string) => value==="Control event" ? "control" : value==="Review event" ? "review" : "information";
+  const previewAction = (action:string) => onNotice(action+" is a preview only. No user, permission, event log or security setting was changed.");
+
+  return <section className="operations-page audit-page">
+    <div className="page-heading staff-heading">
+      <div><div className="eyebrow">PLATFORM GOVERNANCE / ACCESS ASSURANCE</div><h1>Accountability at every<br className="mobile-break"/> privileged action.</h1><p>Review illustrative activity, understand access boundaries and map the controls required for a defensible audit trail.</p></div>
+      <button className="workflow-back-button" onClick={onBack}><ArrowRight size={15}/> Back to case overview</button>
+    </div>
+    <div className="audit-preview-notice"><span><ShieldCheck size={17}/></span><div><strong>Governance preview — not a production audit log</strong><p>Every actor, reference and event is fictional. This screen does not prove immutable logging, enforce permissions or show live account activity.</p></div><b>ILLUSTRATIVE</b></div>
+    <div className="audit-hero">
+      <div className="audit-hero-copy"><span className="eyebrow">ACCESS & AUDIT GOVERNANCE CENTRE</span><h2>Know who did what, why and under whose authority.</h2><p>Effective governance connects identity, role permissions, approvals, event history and independent oversight — without exposing unnecessary customer information.</p>
+        <div className="audit-hero-tags"><span><Lock size={13}/> Least privilege</span><span><Users size={13}/> Role separation</span><span><FileSearch size={13}/> Evidence traceability</span></div>
+      </div>
+      <div className="audit-hero-art"><div className="audit-emblem"><ShieldCheck size={42}/><i><CheckCircle2 size={13}/></i></div><small>TRUST THROUGH CONTROL</small></div>
+    </div>
+    <div className="audit-metrics">
+      <article><span className="audit-metric-icon blue"><ShieldCheck size={17}/></span><small>Control examples</small><strong>{counts.control}</strong><em>Governance checkpoints</em></article>
+      <article><span className="audit-metric-icon amber"><FileSearch size={17}/></span><small>Review examples</small><strong>{counts.review}</strong><em>Human review events</em></article>
+      <article><span className="audit-metric-icon violet"><Activity size={17}/></span><small>Information events</small><strong>{counts.information}</strong><em>Demonstration activity</em></article>
+      <article><span className="audit-metric-icon green"><LayoutDashboard size={17}/></span><small>Areas represented</small><strong>{counts.areas}</strong><em>Sample workspaces</em></article>
+    </div>
+    <div className="audit-tabs" role="tablist" aria-label="Audit governance sections">
+      <button className={tab==="events"?"active":""} onClick={()=>setTab("events")}><Activity size={14}/> Event register</button>
+      <button className={tab==="access"?"active":""} onClick={()=>setTab("access")}><Users size={14}/> Access review</button>
+      <button className={tab==="controls"?"active":""} onClick={()=>setTab("controls")}><ClipboardCheck size={14}/> Control framework</button>
+    </div>
+    {tab==="events" && <div className="audit-work-grid">
+      <section className="audit-queue">
+        <div className="audit-section-head"><div><span className="eyebrow">SAMPLE ACTIVITY REGISTER</span><h2>Governance event stream</h2></div><span>{filtered.length} of {auditSamples.length} events</span></div>
+        <div className="audit-filters">
+          <div className="audit-search"><Search size={14}/><input aria-label="Search audit events" placeholder="Search actor, action or reference" value={query} onChange={event=>setQuery(event.target.value)}/></div>
+          <select aria-label="Filter event level" value={levelFilter} onChange={event=>setLevelFilter(event.target.value)}><option>All event levels</option><option>Control event</option><option>Review event</option><option>Information</option></select>
+          <select aria-label="Filter by workspace" value={areaFilter} onChange={event=>setAreaFilter(event.target.value)}><option>All areas</option>{Array.from(new Set(auditSamples.map(item=>item.area))).map(area=><option key={area}>{area}</option>)}</select>
+        </div>
+        <div className="audit-event-list">
+          {filtered.map(item=><button key={item.id} className={selectedId===item.id?"audit-event-row selected":"audit-event-row"} onClick={()=>setSelectedId(item.id)}>
+            <span className={"audit-event-icon "+levelClass(item.level)}><Activity size={15}/></span>
+            <span className="audit-event-main"><strong>{item.action}</strong><small>{item.id} · {item.area} · {item.reference}</small><em>{item.time} · {item.actor}</em></span>
+            <span className={"audit-event-level "+levelClass(item.level)}>{item.level}</span><ChevronRight size={15}/>
+          </button>)}
+          {filtered.length===0 && <div className="audit-empty"><Search size={19}/><strong>No matching sample events</strong><span>Change the search term or filters to inspect the demonstration log.</span></div>}
+        </div>
+        <div className="audit-queue-foot"><span><Lock size={13}/> Sample event data only</span><span>Not a tamper-evident record</span></div>
+      </section>
+      <aside className="audit-detail">
+        <div className="audit-section-head"><div><span className="eyebrow">SELECTED SAMPLE EVENT</span><h2>{current.id}</h2></div><b className={"audit-event-level "+levelClass(current.level)}>{current.level}</b></div>
+        <h3 className="audit-detail-title">{current.action}</h3>
+        <div className="audit-detail-fields"><div><span>Actor</span><strong>{current.actor}</strong></div><div><span>Role context</span><strong>{current.role}</strong></div><div><span>Workspace</span><strong>{current.area}</strong></div><div><span>Reference</span><strong>{current.reference}</strong></div><div><span>Event time</span><strong>{current.time}</strong></div></div>
+        <div className="audit-result-card"><small>DEMONSTRATION RESULT</small><strong>{current.result}</strong><p>{current.detail}</p></div>
+        <div className="audit-reason"><strong><ShieldCheck size={14}/> Governance rationale</strong><p>{current.reason}</p></div>
+        <button className="audit-detail-action" onClick={()=>previewAction("Open event evidence")}>Open evidence reference <ArrowRight size={13}/></button>
+        <small className="audit-disabled-note">No raw customer documents, credentials or live security events are exposed.</small>
+      </aside>
+    </div>}
+    {tab==="access" && <section className="audit-access">
+      <div className="audit-section-head"><div><span className="eyebrow">ROLE ASSURANCE</span><h2>Access review matrix</h2></div><span>Illustrative capability map</span></div>
+      <p className="audit-section-intro">Access should be reviewed against actual job responsibility, conflicts of interest and the sensitivity of each operation. These examples do not represent active permissions.</p>
+      <div className="audit-role-table-wrap"><table className="audit-role-table"><thead><tr><th>CAPABILITY</th><th>ADMINISTRATOR</th><th>OPERATIONS</th><th>REVIEWER</th><th>ANALYST</th></tr></thead><tbody>
+        <tr><td><strong>View case overview</strong><small>Purpose-scoped access</small></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-limited">Limited</b></td></tr>
+        <tr><td><strong>Review evidence</strong><small>Authorised case assignment</small></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-limited">Scoped</b></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-denied">No</b></td></tr>
+        <tr><td><strong>Change workflow policy</strong><small>Versioned approval required</small></td><td><b className="audit-limited">Propose</b></td><td><b className="audit-limited">Propose</b></td><td><b className="audit-denied">No</b></td><td><b className="audit-denied">No</b></td></tr>
+        <tr><td><strong>Approve funding release</strong><small>Independent authority required</small></td><td><b className="audit-denied">Separate role</b></td><td><b className="audit-denied">Separate role</b></td><td><b className="audit-denied">No</b></td><td><b className="audit-denied">No</b></td></tr>
+        <tr><td><strong>Read aggregated reports</strong><small>Minimised, non-identifying data</small></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-allowed">Illustrative</b></td><td><b className="audit-limited">Scoped</b></td><td><b className="audit-allowed">Illustrative</b></td></tr>
+      </tbody></table></div>
+      <div className="audit-access-grid">
+        <article><span><KeyRound size={16}/></span><div><strong>Privileged access</strong><p>Require strong authentication, short-lived elevation and recorded purpose for sensitive administrative access.</p><em>Production prerequisite</em></div></article>
+        <article><span><Users size={16}/></span><div><strong>Periodic recertification</strong><p>Role owners should confirm access remains necessary and remove obsolete grants promptly.</p><em>Governance control</em></div></article>
+        <article><span><ShieldCheck size={16}/></span><div><strong>Conflict management</strong><p>Separate case review, policy authoring, financial approval and independent audit responsibilities.</p><em>Governance control</em></div></article>
+        <article><span><Clock3 size={16}/></span><div><strong>Emergency access</strong><p>Use time-limited break-glass access with an incident reference and mandatory retrospective review.</p><em>Production prerequisite</em></div></article>
+      </div>
+      <div className="audit-governance-note"><AlertCircle size={16}/><p><strong>No active permission can be changed here.</strong> The matrix is a design reference. A production access review must read from the authoritative identity provider and permission service.</p></div>
+      <button className="audit-review-button" onClick={()=>previewAction("Start access recertification")}>Start access review preview <ArrowRight size={14}/></button>
+    </section>}
+    {tab==="controls" && <section className="audit-controls">
+      <div className="audit-section-head"><div><span className="eyebrow">GOVERNANCE BASELINE</span><h2>Production control requirements</h2></div><span>{auditSafeguards.length} control themes</span></div>
+      <p className="audit-section-intro">The preview is not itself a security control. These requirements describe the safeguards that must exist in the identity, authorization, audit and operational services before sensitive actions are enabled.</p>
+      <div className="audit-control-list">{auditSafeguards.map((item,index)=><article key={item.name}><span>{index+1}</span><div><strong>{item.name}</strong><p>{item.description}</p></div><b>{item.state}</b></article>)}</div>
+      <div className="audit-governance-note"><Lock size={16}/><p><strong>Integrity is a system property.</strong> A screen that displays an event list is not proof of immutability. Production readiness requires protected event storage, verified actors, retention enforcement, monitoring and independent testing.</p></div>
+    </section>}
+    <div className="audit-footer"><span><ShieldCheck size={14}/> Governance patterns · sample events · no live access controls</span><button onClick={()=>previewAction("Audit readiness review")}>Review audit readiness</button></div>
   </section>;
 }
 
