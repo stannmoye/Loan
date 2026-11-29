@@ -51,7 +51,7 @@ function App({ applicationApi }: AppProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
-  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements">("cases");
+  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud">("cases");
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => sectionFromPath(window.location.pathname));
 
   useEffect(() => {
@@ -133,6 +133,9 @@ function App({ applicationApi }: AppProps = {}) {
             <button className="nav-item" onClick={() => navNotice("Collections management is not implemented. No payment requests or collection actions can be performed.")}><Activity size={17} />Collections</button>
             <button className="nav-item" onClick={() => navNotice("Reconciliation is a planned finance control. No bank feeds, ledger entries or settlement records are connected.")}><Landmark size={17} />Reconciliation</button>
 
+            <span className="nav-section nav-section-spaced">RISK & INVESTIGATIONS</span>
+            <button className={adminWorkspace === "fraud" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "fraud" ? "page" : undefined} onClick={() => { setAdminWorkspace("fraud"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><ShieldCheck size={17} />Fraud & risk monitoring</button>
+
             <span className="nav-section nav-section-spaced">PEOPLE, INSIGHTS & SETTINGS</span>
             <button className={adminWorkspace === "staff" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "staff" ? "page" : undefined} onClick={() => { setAdminWorkspace("staff"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><Users size={17} />Staff & roles</button>
             <button className={adminWorkspace === "communications" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "communications" ? "page" : undefined} onClick={() => { setAdminWorkspace("communications"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><Bell size={17} />Notifications & communications</button>
@@ -153,13 +156,13 @@ function App({ applicationApi }: AppProps = {}) {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : "Case overview"}</strong></div>
+          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : "Case overview"}</strong></div>
           <div className="topbar-actions"><span className="preview-label"><span />Illustrative preview</span><button className={mode === "customer" && customerSection === "notifications" ? "icon-button notification-button top-notification-active" : "icon-button notification-button"} aria-label="Open notifications" aria-current={mode === "customer" && customerSection === "notifications" ? "page" : undefined} onClick={() => mode === "customer" ? changeCustomerSection("notifications") : navNotice("Operations notifications are not connected in this preview.")}><Bell size={18} /></button><div className="top-avatar">{mode === "customer" ? "SC" : "SO"}</div></div>
         </header>
         <div className="content-wrap">
           <div className="mode-switch" role="group" aria-label="Preview workspace"><button className={mode === "customer" ? "mode-active" : ""} onClick={() => changeMode("customer")}>Customer view</button><button className={mode === "operations" ? "mode-active" : ""} onClick={() => changeMode("operations")}>Operations view</button></div>
           {notice && <div className="notice-banner" role="status"><span>{notice}</span><button aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div>}
-          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
+          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
           <footer className="page-footer"><span>Northline is a product concept for a lending platform.</span><span>Illustrative interface · No live financial services</span></footer>
         </div>
         {mode === "customer" && <nav className="mobile-quick-nav" aria-label="Quick customer navigation">
@@ -824,6 +827,175 @@ function DisbursementManagementWorkspace({onBack,onNotice}:{onBack:()=>void;onNo
  {tab==="audit"&&<section className="funding-audit-panel"><div className="funding-section-head"><div><span className="eyebrow">04 / GOVERNED EVENT HISTORY</span><h2>Illustrative approval trail</h2></div><span>Sample events only</span></div><div className="funding-audit-list"><article><span className="funding-audit-icon blue"><FileCheck2 size={15}/></span><div><strong>Funding request prepared</strong><p>DS-3084 created as a synthetic example with a fictional amount and product reference.</p><small>29 Nov 2026 · Demo event · Funding desk A</small></div><span className="funding-status draft">Preview</span></article><article><span className="funding-audit-icon amber"><Users size={15}/></span><div><strong>Independent approval requested</strong><p>The example request illustrates a second-person review checkpoint before any release instruction.</p><small>29 Nov 2026 · Demo event · Control checkpoint</small></div><span className="funding-status approval">Preview</span></article><article><span className="funding-audit-icon green"><CheckCircle2 size={15}/></span><div><strong>Sample release event</strong><p>DS-3082 demonstrates a completed visual state only; no payment or bank transfer occurred.</p><small>27 Nov 2026 · Demo event · No settlement record</small></div><span className="funding-status released">Preview</span></article></div></section>}
  <div className="funding-footer"><span><ShieldCheck size={14}/> Synthetic funding examples · no live financial operations</span><button onClick={()=>notice("Funding governance review")}>Review funding readiness</button></div>
  </section>;
+}
+
+type RiskAlert = {
+  id: string;
+  caseRef: string;
+  title: string;
+  category: string;
+  priority: "Priority review" | "Review" | "Informational";
+  status: "New" | "In review" | "Escalated" | "Closed · sample";
+  opened: string;
+  source: string;
+  summary: string;
+  rationale: string;
+};
+
+const riskAlertSamples: RiskAlert[] = [
+  {
+    id: "RA-2408", caseRef: "CASE-1042", title: "Application velocity pattern",
+    category: "Application behaviour", priority: "Priority review", status: "New",
+    opened: "29 Nov 2026 · 09:42", source: "Synthetic application events",
+    summary: "A demonstration event sequence crosses a configurable sample threshold.",
+    rationale: "The example is shown to demonstrate how an explainable alert can point reviewers to a specific event pattern. It is not a conclusion about a person or application."
+  },
+  {
+    id: "RA-2407", caseRef: "CASE-1038", title: "Document consistency flag",
+    category: "Evidence consistency", priority: "Review", status: "In review",
+    opened: "29 Nov 2026 · 08:16", source: "Synthetic evidence metadata",
+    summary: "Illustrative document metadata does not align with a sample application field.",
+    rationale: "The preview highlights a record-to-record inconsistency for human review. No document has been read, verified or rejected."
+  },
+  {
+    id: "RA-2406", caseRef: "CASE-1031", title: "Repeated application pattern",
+    category: "Application behaviour", priority: "Priority review", status: "Escalated",
+    opened: "28 Nov 2026 · 16:35", source: "Synthetic application events",
+    summary: "A fictional sequence contains repeated submissions within a sample time window.",
+    rationale: "Repeated events may have legitimate explanations. A reviewer should check the source context and avoid treating the pattern as evidence of wrongdoing."
+  },
+  {
+    id: "RA-2405", caseRef: "CASE-1029", title: "Session context changed",
+    category: "Session integrity", priority: "Informational", status: "New",
+    opened: "28 Nov 2026 · 13:08", source: "Synthetic session event",
+    summary: "A sample session changed context during a demonstration journey.",
+    rationale: "Session changes can occur for ordinary reasons. This informational example demonstrates careful triage without device fingerprinting or surveillance."
+  },
+  {
+    id: "RA-2404", caseRef: "CASE-1024", title: "Profile field inconsistency",
+    category: "Record consistency", priority: "Review", status: "Closed · sample",
+    opened: "27 Nov 2026 · 11:24", source: "Synthetic profile metadata",
+    summary: "Two fictional fields in the sample record use different formatting.",
+    rationale: "The sample illustrates how a reviewer can document a benign explanation and close an alert without making a customer decision."
+  }
+];
+
+const riskReviewSteps = [
+  "Confirm the source event and its timestamp",
+  "Check whether the sample signal has a valid explanation",
+  "Compare only records the reviewer is authorised to access",
+  "Record the rationale and any unresolved uncertainty",
+  "Escalate to an appropriately authorised human reviewer when needed"
+];
+
+function FraudRiskWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message:string)=>void}) {
+  const [query,setQuery] = useState("");
+  const [priorityFilter,setPriorityFilter] = useState("All priorities");
+  const [statusFilter,setStatusFilter] = useState("All statuses");
+  const [selectedId,setSelectedId] = useState("RA-2408");
+  const [tab,setTab] = useState<"overview"|"investigation"|"audit">("overview");
+  const [checkedSteps,setCheckedSteps] = useState<string[]>([]);
+  const current = riskAlertSamples.find(item=>item.id===selectedId) || riskAlertSamples[0];
+  const filtered = riskAlertSamples.filter(item =>
+    (priorityFilter==="All priorities" || item.priority===priorityFilter) &&
+    (statusFilter==="All statuses" || item.status===statusFilter) &&
+    [item.id,item.caseRef,item.title,item.category,item.status].join(" ").toLowerCase().includes(query.toLowerCase())
+  );
+  const counts = {
+    priority: riskAlertSamples.filter(item=>item.priority==="Priority review").length,
+    review: riskAlertSamples.filter(item=>item.priority==="Review").length,
+    newItems: riskAlertSamples.filter(item=>item.status==="New").length,
+    escalated: riskAlertSamples.filter(item=>item.status==="Escalated").length
+  };
+  const priorityClass = (value:string) => value==="Priority review" ? "priority" : value==="Review" ? "review" : "informational";
+  const statusClass = (value:string) => value==="Escalated" ? "escalated" : value==="In review" ? "in-review" : value.startsWith("Closed") ? "closed" : "new";
+  const previewAction = (action:string) => onNotice(action+" is a preview only. No alert, case, customer record or notification was changed.");
+  const toggleStep = (step:string) => setCheckedSteps(previous=>previous.includes(step) ? previous.filter(item=>item!==step) : [...previous,step]);
+
+  return <section className="operations-page risk-page">
+    <div className="page-heading staff-heading">
+      <div><div className="eyebrow">RISK & GOVERNANCE / INVESTIGATION OVERSIGHT</div><h1>Signals worth reviewing.<br className="mobile-break"/> Decisions kept human.</h1><p>Organise explainable operational alerts, review their source context and record a careful investigation path.</p></div>
+      <button className="workflow-back-button" onClick={onBack}><ArrowRight size={15}/> Back to case overview</button>
+    </div>
+    <div className="risk-preview-notice">
+      <span><ShieldCheck size={17}/></span>
+      <div><strong>Demonstration workspace — not a fraud detector</strong><p>Every alert and event below is synthetic. There is no live monitoring, customer profiling, credit score, automated fraud finding, account restriction or customer decision.</p></div>
+      <b>PREVIEW ONLY</b>
+    </div>
+    <div className="risk-hero">
+      <div className="risk-hero-copy"><span className="eyebrow">EXPLAINABLE ALERT MANAGEMENT</span><h2>Context before conclusions.</h2><p>Use clear event references, consistent review steps and accountable human oversight. An alert is a prompt to investigate, never proof of misconduct.</p>
+        <div className="risk-hero-tags"><span><ShieldCheck size={13}/> Human-led review</span><span><FileSearch size={13}/> Traceable evidence</span><span><Lock size={13}/> Least-privilege access</span></div>
+      </div>
+      <div className="risk-hero-art"><div className="risk-shield"><ShieldCheck size={43}/><i/></div><small>GOVERNANCE FIRST</small></div>
+    </div>
+    <div className="risk-metrics">
+      <article><span className="risk-metric-icon red"><AlertCircle size={17}/></span><small>Priority review examples</small><strong>{counts.priority}</strong><em>Synthetic high-attention patterns</em></article>
+      <article><span className="risk-metric-icon amber"><FileSearch size={17}/></span><small>Review examples</small><strong>{counts.review}</strong><em>Require context, not assumptions</em></article>
+      <article><span className="risk-metric-icon blue"><Clock3 size={17}/></span><small>New sample alerts</small><strong>{counts.newItems}</strong><em>Illustrative queue state</em></article>
+      <article><span className="risk-metric-icon violet"><Users size={17}/></span><small>Escalated examples</small><strong>{counts.escalated}</strong><em>Human review path preview</em></article>
+    </div>
+    <div className="risk-tabs" role="tablist" aria-label="Risk workspace sections">
+      <button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}><LayoutDashboard size={14}/> Alert overview</button>
+      <button className={tab==="investigation"?"active":""} onClick={()=>setTab("investigation")}><ClipboardCheck size={14}/> Investigation checklist</button>
+      <button className={tab==="audit"?"active":""} onClick={()=>setTab("audit")}><Activity size={14}/> Review history</button>
+    </div>
+    {tab==="overview" && <div className="risk-work-grid">
+      <section className="risk-queue">
+        <div className="risk-section-head"><div><span className="eyebrow">SAMPLE ALERT REGISTER</span><h2>Review queue</h2></div><span>{filtered.length} of {riskAlertSamples.length} examples</span></div>
+        <div className="risk-filters">
+          <div className="risk-search"><Search size={14}/><input aria-label="Search alerts" placeholder="Search reference, event or category" value={query} onChange={event=>setQuery(event.target.value)}/></div>
+          <select aria-label="Filter by priority" value={priorityFilter} onChange={event=>setPriorityFilter(event.target.value)}><option>All priorities</option><option>Priority review</option><option>Review</option><option>Informational</option></select>
+          <select aria-label="Filter by status" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option>All statuses</option><option>New</option><option>In review</option><option>Escalated</option><option>Closed · sample</option></select>
+        </div>
+        <div className="risk-alert-list">
+          {filtered.map(item=><button key={item.id} className={selectedId===item.id?"risk-alert-row selected":"risk-alert-row"} onClick={()=>{setSelectedId(item.id);setCheckedSteps([]);}}>
+            <span className={"risk-alert-symbol "+priorityClass(item.priority)}><AlertCircle size={15}/></span>
+            <span className="risk-alert-main"><strong>{item.title}</strong><small>{item.id} · {item.caseRef} · {item.category}</small><em>{item.opened}</em></span>
+            <span className="risk-alert-meta"><b className={"risk-priority "+priorityClass(item.priority)}>{item.priority}</b><i className={"risk-status "+statusClass(item.status)}>{item.status}</i></span>
+            <ChevronRight size={15}/>
+          </button>)}
+          {filtered.length===0 && <div className="risk-empty"><Search size={19}/><strong>No matching sample alerts</strong><span>Change the search term or filters to view the demonstration queue.</span></div>}
+        </div>
+        <div className="risk-queue-foot"><span><ShieldCheck size={13}/> Synthetic records only</span><span>Latest sample event: 29 Nov 2026</span></div>
+      </section>
+      <aside className="risk-detail">
+        <div className="risk-section-head"><div><span className="eyebrow">SELECTED ALERT</span><h2>{current.id}</h2></div><b className={"risk-status "+statusClass(current.status)}>{current.status}</b></div>
+        <div className="risk-detail-title"><span className={"risk-alert-symbol "+priorityClass(current.priority)}><AlertCircle size={17}/></span><div><h3>{current.title}</h3><span>{current.category}</span></div></div>
+        <div className="risk-detail-priority"><span>Demonstration priority</span><b className={"risk-priority "+priorityClass(current.priority)}>{current.priority}</b></div>
+        <p className="risk-summary">{current.summary}</p>
+        <div className="risk-detail-fields"><div><span>Linked sample case</span><strong>{current.caseRef}</strong></div><div><span>Opened</span><strong>{current.opened}</strong></div><div><span>Event source</span><strong>{current.source}</strong></div></div>
+        <div className="risk-rationale"><strong><ShieldCheck size={14}/> Why this example is flagged</strong><p>{current.rationale}</p></div>
+        <div className="risk-detail-actions"><button onClick={()=>previewAction("Assign to reviewer")}><UserRound size={13}/> Assign for review</button><button onClick={()=>previewAction("Escalate alert")}><ArrowRight size={13}/> Escalate</button></div>
+        <small className="risk-disabled-note">Assignment and escalation are not connected to a live case system.</small>
+      </aside>
+    </div>}
+    {tab==="investigation" && <section className="risk-investigation">
+      <div className="risk-section-head"><div><span className="eyebrow">HUMAN REVIEW FRAMEWORK</span><h2>Structured investigation checklist</h2></div><span>{checkedSteps.length} of {riskReviewSteps.length} reviewed</span></div>
+      <p className="risk-investigation-intro">Use a consistent, evidence-led process. Reviewers should be able to explain what was checked, what remains uncertain and why an alert was closed or escalated.</p>
+      <div className="risk-checklist">
+        {riskReviewSteps.map((step,index)=><button key={step} className={checkedSteps.includes(step)?"risk-check-step checked":"risk-check-step"} onClick={()=>toggleStep(step)}><span>{checkedSteps.includes(step)?<CheckCircle2 size={17}/>:<span>{index+1}</span>}</span><strong>{step}</strong><i>{checkedSteps.includes(step)?"Marked in this preview":"Mark reviewed"}</i></button>)}
+      </div>
+      <div className="risk-investigation-grid">
+        <article><span><FileSearch size={16}/></span><div><strong>Source integrity</strong><p>Preserve a traceable reference to the original event and verify its provenance before drawing conclusions.</p></div></article>
+        <article><span><Users size={16}/></span><div><strong>Human accountability</strong><p>Require an authorised reviewer, separation of duties and a documented rationale for any real-world action.</p></div></article>
+        <article><span><ShieldCheck size={16}/></span><div><strong>Fair treatment</strong><p>Do not use protected traits, proxies or opaque behavioural scores to make credit or service decisions.</p></div></article>
+        <article><span><Lock size={16}/></span><div><strong>Privacy boundaries</strong><p>Limit access to necessary records. Avoid invasive surveillance and unrelated personal data collection.</p></div></article>
+      </div>
+      <div className="risk-governance-note"><AlertCircle size={16}/><p><strong>Review is not a finding.</strong> A signal can be inaccurate or have a legitimate explanation. Any production decision needs lawful criteria, evidence, a reviewable rationale and an appropriate appeal or correction route.</p></div>
+      <button className="risk-review-button" onClick={()=>previewAction("Save investigation checklist")}>Save checklist preview <ArrowRight size={14}/></button>
+    </section>}
+    {tab==="audit" && <section className="risk-audit">
+      <div className="risk-section-head"><div><span className="eyebrow">ILLUSTRATIVE EVENT HISTORY</span><h2>Review history</h2></div><span>Sample timeline · not an immutable audit log</span></div>
+      <div className="risk-timeline">
+        <article><span className="risk-timeline-icon blue"><Activity size={14}/></span><div><strong>Sample event created</strong><p>RA-2408 was added to demonstrate a traceable alert reference.</p><small>29 Nov 2026 · 09:42 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="risk-timeline-icon amber"><UserRound size={14}/></span><div><strong>Human review checkpoint shown</strong><p>RA-2407 demonstrates a reviewer context step; no evidence decision was made.</p><small>29 Nov 2026 · 08:16 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="risk-timeline-icon violet"><ArrowRight size={14}/></span><div><strong>Escalation path illustrated</strong><p>RA-2406 shows how an unresolved sample could be referred for a second opinion.</p><small>28 Nov 2026 · 16:35 · Synthetic event</small></div><b>Preview</b></article>
+        <article><span className="risk-timeline-icon green"><CheckCircle2 size={14}/></span><div><strong>Benign explanation documented</strong><p>RA-2404 demonstrates a closed sample state with an explanatory note.</p><small>27 Nov 2026 · 11:24 · Synthetic event</small></div><b>Preview</b></article>
+      </div>
+      <div className="risk-governance-note"><Lock size={16}/><p><strong>Production audit controls are not present.</strong> A real implementation needs tamper-evident event storage, actor identity, timestamps, versioned reasons, access controls, retention rules and independent review.</p></div>
+    </section>}
+    <div className="risk-footer"><span><ShieldCheck size={14}/> Explainable examples · synthetic data · human-led review</span><button onClick={()=>previewAction("Risk governance readiness review")}>Review governance readiness</button></div>
+  </section>;
 }
 
 export default App;
