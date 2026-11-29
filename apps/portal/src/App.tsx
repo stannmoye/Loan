@@ -51,7 +51,7 @@ function App({ applicationApi }: AppProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
-  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints" | "reconciliation" | "audit">("cases");
+  const [adminWorkspace, setAdminWorkspace] = useState<"cases" | "workflow" | "documents" | "staff" | "communications" | "analytics" | "products" | "pricing" | "markets" | "repayments" | "disbursements" | "fraud" | "complaints" | "reconciliation" | "audit" | "loanAccounts">("cases");
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => sectionFromPath(window.location.pathname));
 
   useEffect(() => {
@@ -113,7 +113,7 @@ function App({ applicationApi }: AppProps = {}) {
             <button className="nav-item active" aria-current="page"><LayoutDashboard size={17} />Case overview</button>
             <button className="nav-item" onClick={() => navNotice("Application management is mapped in the operations menu. Live records, assignment and decision controls are not connected in this preview.")}><FileText size={17} />Applications</button>
             <button className="nav-item" onClick={() => navNotice("Customer directory is a planned operations area. Customer records and personal information are not available in this preview.")}><Users size={17} />Customers</button>
-            <button className="nav-item" onClick={() => navNotice("Loan account servicing is a planned area. No live loan balances, statements or account changes are available.")}><WalletCards size={17} />Loan accounts</button>
+            <button className={adminWorkspace === "loanAccounts" ? "nav-item active" : "nav-item"} aria-current={adminWorkspace === "loanAccounts" ? "page" : undefined} onClick={() => { setAdminWorkspace("loanAccounts"); setAdminSettingsOpen(false); setMobileOpen(false); setNotice(""); }}><WalletCards size={17} />Loan account servicing</button>
             <button className="nav-item" onClick={() => navNotice("Repayment monitoring is a planned area. No collections, payment processing or repayment status changes are available.")}><HandCoins size={17} />Repayments</button>
 
             <span className="nav-section nav-section-spaced">PRODUCT & WORKFLOWS</span>
@@ -157,13 +157,13 @@ function App({ applicationApi }: AppProps = {}) {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : adminWorkspace === "reconciliation" ? "Ledger & reconciliation oversight" : adminWorkspace === "audit" ? "Access & audit centre" : "Case overview"}</strong></div>
+          <div className="breadcrumb"><span className="breadcrumb-brand">Northline</span><span className="crumb-separator">/</span><span className="breadcrumb-workspace">{mode === "customer" ? "Customer space" : "Operations"}</span><span className="crumb-separator">/</span><strong>{mode === "customer" ? customerSectionLabels[customerSection] : adminSettingsOpen ? "Secrets & API keys" : adminWorkspace === "workflow" ? "Workflow designer" : adminWorkspace === "documents" ? "Document oversight" : adminWorkspace === "staff" ? "Staff, roles & permissions" : adminWorkspace === "communications" ? "Notifications & communications" : adminWorkspace === "analytics" ? "Reports & analytics" : adminWorkspace === "products" ? "Loan product catalogue" : adminWorkspace === "pricing" ? "Pricing & eligibility" : adminWorkspace === "markets" ? "Banking & countries" : adminWorkspace === "repayments" ? "Repayment oversight" : adminWorkspace === "disbursements" ? "Disbursement management" : adminWorkspace === "fraud" ? "Fraud & risk monitoring" : adminWorkspace === "complaints" ? "Complaints & dispute resolution" : adminWorkspace === "reconciliation" ? "Ledger & reconciliation oversight" : adminWorkspace === "audit" ? "Access & audit centre" : adminWorkspace === "loanAccounts" ? "Loan account servicing" : "Case overview"}</strong></div>
           <div className="topbar-actions"><span className="preview-label"><span />Illustrative preview</span><button className={mode === "customer" && customerSection === "notifications" ? "icon-button notification-button top-notification-active" : "icon-button notification-button"} aria-label="Open notifications" aria-current={mode === "customer" && customerSection === "notifications" ? "page" : undefined} onClick={() => mode === "customer" ? changeCustomerSection("notifications") : navNotice("Operations notifications are not connected in this preview.")}><Bell size={18} /></button><div className="top-avatar">{mode === "customer" ? "SC" : "SO"}</div></div>
         </header>
         <div className="content-wrap">
           <div className="mode-switch" role="group" aria-label="Preview workspace"><button className={mode === "customer" ? "mode-active" : ""} onClick={() => changeMode("customer")}>Customer view</button><button className={mode === "operations" ? "mode-active" : ""} onClick={() => changeMode("operations")}>Operations view</button></div>
           {notice && <div className="notice-banner" role="status"><span>{notice}</span><button aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div>}
-          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "reconciliation" ? <ReconciliationWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "audit" ? <AuditGovernanceWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
+          {mode === "customer" ? <CustomerExperience section={customerSection} onSectionChange={changeCustomerSection} onNotice={setNotice} applicationApi={applicationApi} /> : adminSettingsOpen ? <SecretsSettings /> : adminWorkspace === "workflow" ? <WorkflowDesigner onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "documents" ? <DocumentOversight onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "staff" ? <StaffRolesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "communications" ? <CommunicationsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "analytics" ? <AnalyticsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "products" ? <LoanProductsWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "pricing" ? <PricingEligibilityWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "markets" ? <BankingCountryWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "repayments" ? <RepaymentOversightWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "disbursements" ? <DisbursementManagementWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "fraud" ? <FraudRiskWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "complaints" ? <ComplaintsDisputesWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "reconciliation" ? <ReconciliationWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "audit" ? <AuditGovernanceWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : adminWorkspace === "loanAccounts" ? <LoanServicingWorkspace onBack={() => setAdminWorkspace("cases")} onNotice={setNotice} /> : <OperationsView query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} cases={filteredCases} selected={selected} setSelected={setSelected} onNotice={setNotice} onOpenWorkflow={() => setAdminWorkspace("workflow")} onOpenDocuments={() => setAdminWorkspace("documents")} />}
           <footer className="page-footer"><span>Northline is a product concept for a lending platform.</span><span>Illustrative interface · No live financial services</span></footer>
         </div>
         {mode === "customer" && <nav className="mobile-quick-nav" aria-label="Quick customer navigation">
@@ -1437,6 +1437,101 @@ function AuditGovernanceWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(m
     </section>}
     <div className="audit-footer"><span><ShieldCheck size={14}/> Governance patterns · sample events · no live access controls</span><button onClick={()=>previewAction("Audit readiness review")}>Review audit readiness</button></div>
   </section>;
+}
+
+type LoanAccountSample = {
+  id:string;
+  caseRef:string;
+  product:string;
+  market:string;
+  facility:string;
+  opened:string;
+  status:"Active · sample"|"Payment query"|"Review required"|"Closed · sample";
+  term:string;
+  instalment:string;
+  nextDue:string;
+  note:string;
+};
+
+const loanAccountSamples:LoanAccountSample[]=[
+ {id:"LN-AC-2208",caseRef:"CASE-1042",product:"Personal Flex · demo",market:"Nigeria · NGN",facility:"₦2,400,000",opened:"12 Jun 2026",status:"Active · sample",term:"24 months · sample",instalment:"₦124,000 · sample",nextDue:"12 Dec 2026 · illustrative",note:"A fictional account overview to demonstrate navigation from application approval into servicing. No actual loan was created or funded."},
+ {id:"LN-AC-2207",caseRef:"CASE-1038",product:"Small Business · demo",market:"Nigeria · NGN",facility:"₦8,750,000",opened:"03 Sep 2026",status:"Payment query",term:"36 months · sample",instalment:"₦318,000 · sample",nextDue:"18 Dec 2026 · illustrative",note:"This example links a payment query to an account reference without displaying a real payment, bank feed or customer balance."},
+ {id:"LN-AC-2206",caseRef:"CASE-1031",product:"Vehicle Finance · demo",market:"Ghana · GHS",facility:"GH₵185,000",opened:"21 Jul 2026",status:"Review required",term:"30 months · sample",instalment:"GH₵7,450 · sample",nextDue:"05 Dec 2026 · illustrative",note:"A review-required label is a sample servicing status only. It does not indicate missed payments or a customer credit assessment."},
+ {id:"LN-AC-2205",caseRef:"CASE-1029",product:"Education Support · demo",market:"Kenya · KES",facility:"KSh 640,000",opened:"14 Feb 2026",status:"Active · sample",term:"18 months · sample",instalment:"KSh 39,000 · sample",nextDue:"14 Dec 2026 · illustrative",note:"A sample education finance account used to demonstrate multi-market servicing labels and an illustrative schedule."},
+ {id:"LN-AC-2204",caseRef:"CASE-1024",product:"Healthcare Access · demo",market:"South Africa · ZAR",facility:"R92,000",opened:"08 Jan 2026",status:"Closed · sample",term:"12 months · sample",instalment:"R8,200 · sample",nextDue:"Closed · sample",note:"A closed sample state demonstrates the account lifecycle. It does not confirm that a real obligation has been settled."}
+];
+
+const servicingControls=[
+ {title:"Statement integrity",detail:"Generate statements from a reconciled ledger snapshot, retain the source version and make corrections traceable."},
+ {title:"Repayment allocation",detail:"Use documented allocation rules and preserve the original transaction and every approved reallocation event."},
+ {title:"Customer notices",detail:"Explain payment dates, fees, changes and disputes in clear language using the customer's permitted channel."},
+ {title:"Account amendments",detail:"Require verified authority, appropriate customer consent, versioned terms and independent review for sensitive changes."},
+ {title:"Dispute handling",detail:"Keep payment queries and disputed entries visible until the evidence and customer explanation are recorded."},
+ {title:"Access and retention",detail:"Limit statement access to authorised roles and enforce market-specific retention and privacy rules."}
+];
+
+function LoanServicingWorkspace({onBack,onNotice}:{onBack:()=>void;onNotice:(message:string)=>void}) {
+ const [query,setQuery]=useState("");
+ const [statusFilter,setStatusFilter]=useState("All account states");
+ const [selectedId,setSelectedId]=useState("LN-AC-2208");
+ const [tab,setTab]=useState<"accounts"|"statement"|"controls">("accounts");
+ const current=loanAccountSamples.find(item=>item.id===selectedId)||loanAccountSamples[0];
+ const filtered=loanAccountSamples.filter(item=>(statusFilter==="All account states"||item.status===statusFilter)&&[item.id,item.caseRef,item.product,item.market,item.status].join(" ").toLowerCase().includes(query.toLowerCase()));
+ const counts={
+  active:loanAccountSamples.filter(item=>item.status==="Active · sample").length,
+  queries:loanAccountSamples.filter(item=>item.status==="Payment query").length,
+  review:loanAccountSamples.filter(item=>item.status==="Review required").length,
+  closed:loanAccountSamples.filter(item=>item.status==="Closed · sample").length
+ };
+ const statusClass=(value:string)=>value.startsWith("Active")?"active":value==="Payment query"?"query":value==="Review required"?"review":"closed";
+ const previewAction=(action:string)=>onNotice(action+" is a preview only. No loan account, balance, statement or repayment record was changed.");
+ return <section className="operations-page loan-servicing-page">
+  <div className="page-heading staff-heading"><div><div className="eyebrow">FINANCIAL OPERATIONS / ACCOUNT SERVICING</div><h1>Clear account information.<br className="mobile-break"/> Controlled servicing.</h1><p>Review the illustrative loan register, inspect sample statement layouts and understand the controls required for safe account servicing.</p></div><button className="workflow-back-button" onClick={onBack}><ArrowRight size={15}/> Back to case overview</button></div>
+  <div className="loan-service-notice"><span><Lock size={17}/></span><div><strong>Account servicing preview — no live balances or statements</strong><p>All facilities, dates, values and schedules are fictional. No credit agreements, customer balances, interest calculations, payment records or account changes are connected.</p></div><b>SAMPLE DATA</b></div>
+  <div className="loan-service-hero"><div className="loan-service-copy"><span className="eyebrow">LOAN ACCOUNT SERVICING CENTRE</span><h2>One account view, with a traceable history.</h2><p>Keep account terms, customer questions, statements and servicing events connected — with corrections governed by evidence, consent and independent approval.</p><div className="loan-service-tags"><span><WalletCards size={13}/> Account lifecycle</span><span><FileText size={13}/> Statement preview</span><span><ShieldCheck size={13}/> Controlled changes</span></div></div><div className="loan-service-art"><div className="loan-service-orbit"><WalletCards size={38}/><i><CheckCircle2 size={13}/></i></div><small>SERVICING WITH CARE</small></div></div>
+  <div className="loan-service-metrics">
+   <article><span className="loan-service-metric-icon blue"><WalletCards size={17}/></span><small>Active examples</small><strong>{counts.active}</strong><em>Sample lifecycle state</em></article>
+   <article><span className="loan-service-metric-icon amber"><MessageSquare size={17}/></span><small>Payment query</small><strong>{counts.queries}</strong><em>Support example only</em></article>
+   <article><span className="loan-service-metric-icon violet"><FileSearch size={17}/></span><small>Review required</small><strong>{counts.review}</strong><em>No adverse decision implied</em></article>
+   <article><span className="loan-service-metric-icon green"><CheckCircle2 size={17}/></span><small>Closed examples</small><strong>{counts.closed}</strong><em>Sample status only</em></article>
+  </div>
+  <div className="loan-service-tabs" role="tablist" aria-label="Loan servicing sections">
+   <button className={tab==="accounts"?"active":""} onClick={()=>setTab("accounts")}><LayoutDashboard size={14}/> Account register</button>
+   <button className={tab==="statement"?"active":""} onClick={()=>setTab("statement")}><FileText size={14}/> Statement preview</button>
+   <button className={tab==="controls"?"active":""} onClick={()=>setTab("controls")}><ClipboardCheck size={14}/> Servicing controls</button>
+  </div>
+  {tab==="accounts"&&<div className="loan-service-grid">
+   <section className="loan-account-queue"><div className="loan-service-section-head"><div><span className="eyebrow">SAMPLE ACCOUNT REGISTER</span><h2>Loan accounts</h2></div><span>{filtered.length} of {loanAccountSamples.length} examples</span></div>
+    <div className="loan-account-filters"><div className="loan-account-search"><Search size={14}/><input aria-label="Search loan accounts" placeholder="Search account, product or case" value={query} onChange={event=>setQuery(event.target.value)}/></div><select aria-label="Filter account state" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option>All account states</option><option>Active · sample</option><option>Payment query</option><option>Review required</option><option>Closed · sample</option></select></div>
+    <div className="loan-account-list">{filtered.map(item=><button key={item.id} className={selectedId===item.id?"loan-account-row selected":"loan-account-row"} onClick={()=>setSelectedId(item.id)}><span className="loan-account-icon"><WalletCards size={15}/></span><span className="loan-account-main"><strong>{item.product}</strong><small>{item.id} · {item.caseRef} · {item.market}</small><em>Opened {item.opened}</em></span><span className={"loan-account-status "+statusClass(item.status)}>{item.status}</span><ChevronRight size={15}/></button>)}{filtered.length===0&&<div className="loan-account-empty"><Search size={19}/><strong>No matching sample accounts</strong><span>Adjust the search or state filter.</span></div>}</div>
+    <div className="loan-account-queue-foot"><span><ShieldCheck size={13}/> Synthetic account references only</span><span>Not connected to a ledger</span></div>
+   </section>
+   <aside className="loan-account-detail"><div className="loan-service-section-head"><div><span className="eyebrow">SELECTED SAMPLE ACCOUNT</span><h2>{current.id}</h2></div><b className={"loan-account-status "+statusClass(current.status)}>{current.status}</b></div>
+    <div className="loan-account-title"><span><Landmark size={17}/></span><div><h3>{current.product}</h3><small>{current.market} · {current.caseRef}</small></div></div>
+    <div className="loan-facility-card"><small>ILLUSTRATIVE FACILITY VALUE</small><strong>{current.facility}</strong><span>Original example amount · not an outstanding balance</span></div>
+    <div className="loan-account-fields"><div><span>Opened</span><strong>{current.opened}</strong></div><div><span>Sample term</span><strong>{current.term}</strong></div><div><span>Illustrative instalment</span><strong>{current.instalment}</strong></div><div><span>Next sample due date</span><strong>{current.nextDue}</strong></div></div>
+    <p className="loan-account-note">{current.note}</p>
+    <div className="loan-account-actions"><button onClick={()=>setTab("statement")}><FileText size={13}/> Statement preview</button><button onClick={()=>previewAction("Open servicing case")}><MessageSquare size={13}/> Servicing query</button></div>
+    <small className="loan-account-disabled">No account actions, payments, balance changes or customer notices are enabled.</small>
+   </aside>
+  </div>}
+  {tab==="statement"&&<section className="loan-statement-panel"><div className="loan-service-section-head"><div><span className="eyebrow">STATEMENT LAYOUT PREVIEW</span><h2>Illustrative account statement</h2></div><span>Static sample · not a financial statement</span></div>
+   <div className="loan-statement-sheet"><div className="loan-statement-brand"><span><Landmark size={19}/> NORTHLINE</span><b>DEMONSTRATION DOCUMENT</b></div><div className="loan-statement-title"><div><h3>Account activity summary</h3><p>Sample account reference: {current.id}</p><p>Product: {current.product} · {current.market}</p></div><span>PERIOD<br/>NOV 2026 · SAMPLE</span></div>
+    <div className="loan-statement-warning"><ShieldCheck size={14}/><span>Illustrative entries only. This preview is not an account statement, balance confirmation or evidence of payment.</span></div>
+    <div className="loan-statement-meta"><div><small>FACILITY VALUE</small><strong>{current.facility}</strong></div><div><small>ACCOUNT STATUS</small><strong>{current.status}</strong></div><div><small>OPENED</small><strong>{current.opened}</strong></div></div>
+    <div className="loan-statement-table-wrap"><table className="loan-statement-table"><thead><tr><th>DATE</th><th>DESCRIPTION</th><th>REFERENCE</th><th>AMOUNT · SAMPLE</th></tr></thead><tbody><tr><td>03 Nov 2026</td><td>Illustrative instalment entry</td><td>STMT-DEMO-01</td><td>124,000.00</td></tr><tr><td>14 Nov 2026</td><td>Illustrative allocation example</td><td>STMT-DEMO-02</td><td>0.00</td></tr><tr><td>27 Nov 2026</td><td>Service information event</td><td>STMT-DEMO-03</td><td>—</td></tr></tbody></table></div>
+    <div className="loan-statement-footer"><span>Northline product concept · generated from fictional fixture data</span><strong>NOT VALID FOR FINANCIAL USE</strong></div>
+   </div>
+   <div className="loan-statement-actions"><button onClick={()=>previewAction("Download statement PDF")}>Download disabled · preview only</button><button onClick={()=>previewAction("Request statement correction")}>Request correction preview</button></div>
+  </section>}
+  {tab==="controls"&&<section className="loan-servicing-controls"><div className="loan-service-section-head"><div><span className="eyebrow">ACCOUNT SERVICING GOVERNANCE</span><h2>Safe servicing requirements</h2></div><span>{servicingControls.length} control themes</span></div>
+   <p className="loan-servicing-intro">Account information must be consistent with the authoritative ledger and contractual terms. A visual preview cannot substitute for verified records or an authorised servicing system.</p>
+   <div className="loan-servicing-control-grid">{servicingControls.map((item,index)=><article key={item.title}><span>{index+1}</span><div><strong>{item.title}</strong><p>{item.detail}</p></div><b>Required</b></article>)}</div>
+   <div className="loan-servicing-warning"><AlertCircle size={16}/><p><strong>Do not infer a balance from a display value.</strong> Production statements and repayment histories must come from a reconciled ledger with approved calculation rules, effective dates and traceable corrections.</p></div>
+   <button className="loan-servicing-review" onClick={()=>previewAction("Review account servicing readiness")}>Review servicing readiness <ArrowRight size={14}/></button>
+  </section>}
+  <div className="loan-service-footer"><span><ShieldCheck size={14}/> Synthetic account data · read-only servicing preview</span><button onClick={()=>previewAction("Account servicing governance review")}>Review controls</button></div>
+ </section>;
 }
 
 export default App;
