@@ -11,6 +11,7 @@ import {
   submitCustomerApplication, withdrawCustomerApplication,
 } from '../services/customer-loan-applications.js';
 import { listCustomerDocumentRequests } from '../services/application-workflows.js';
+import { getCustomerApplicationForm, saveCustomerApplicationForm } from '../services/application-forms.js';
 import {
   CustomerAuthError,
   extractBearerToken,
@@ -46,6 +47,8 @@ export type CustomerApplicationRouteService = {
   submit: typeof submitCustomerApplication;
   withdraw: typeof withdrawCustomerApplication;
   listDocuments: typeof listCustomerDocumentRequests;
+  getForm: typeof getCustomerApplicationForm;
+  saveForm: typeof saveCustomerApplicationForm;
 };
 
 export type CustomerAccountRouteOptions = {
@@ -94,6 +97,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
     create: createCustomerApplication, get: getCustomerApplication, list: listCustomerApplications,
     submit: submitCustomerApplication, withdraw: withdrawCustomerApplication,
     listDocuments: listCustomerDocumentRequests,
+    getForm: getCustomerApplicationForm, saveForm: saveCustomerApplicationForm,
   };
   const service: CustomerAccountService = options.service ?? {
     onboard: onboardCustomer,
@@ -219,6 +223,24 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const parsed = applicationIdSchema.safeParse(request.params.applicationId);
       if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
       return { data: await applicationService.listDocuments(context.customerId, parsed.data) };
+    });
+
+    app.get<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/form', async (request, reply) => {
+      const identity = await requireIdentity(request);
+      const context = await requireContext(identity);
+      const parsed = applicationIdSchema.safeParse(request.params.applicationId);
+      if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
+      return { data: await applicationService.getForm(context, parsed.data, requireProfileEncryptionKey()) };
+    });
+
+    app.put<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/form', async (request, reply) => {
+      const identity = await requireIdentity(request);
+      const context = await requireContext(identity);
+      const parsed = applicationIdSchema.safeParse(request.params.applicationId);
+      if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
+      const body = z.object({ answers: z.record(z.string(), z.unknown()) }).strict().safeParse(request.body);
+      if (!body.success) return reply.code(400).send({ error: 'Invalid application form answers', details: body.error.flatten() });
+      return { data: await applicationService.saveForm(context, parsed.data, body.data.answers, requireProfileEncryptionKey()) };
     });
 
     app.post<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/submit', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
