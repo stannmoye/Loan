@@ -190,6 +190,28 @@ try {
       "SELECT id, definition_json FROM application_form_definitions WHERE form_code = 'customer-loan-application' AND active = 1 ORDER BY version_number DESC LIMIT 1",
     );
     assert.ok(formDefinition, 'an active versioned application form must be seeded');
+    const [formV2Insert] = await db.execute(
+      `INSERT INTO application_form_definitions (form_code, version_number, definition_json, active, created_by)
+       VALUES ('customer-loan-application', 2, ?, 0, 'ci-form-author')`,
+      [JSON.stringify(formDefinition.definition_json)],
+    );
+    const formV2Id = formV2Insert.insertId;
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_form_definitions (form_code, version_number, definition_json, active, created_by)
+         VALUES ('customer-loan-application', 2, ?, 0, 'ci-form-author')`,
+        [JSON.stringify(formDefinition.definition_json)],
+      ),
+      'a duplicate application form version',
+    );
+    await db.execute(
+      "UPDATE application_form_definitions SET active = 0 WHERE form_code = 'customer-loan-application' AND active = 1",
+    );
+    await db.execute('UPDATE application_form_definitions SET active = 1 WHERE id = ?', [formV2Id]);
+    const [[{ activeFormCount }]] = await db.query(
+      "SELECT COUNT(*) AS activeFormCount FROM application_form_definitions WHERE form_code = 'customer-loan-application' AND active = 1",
+    );
+    assert.equal(Number(activeFormCount), 1, 'only one application form version should be active in the integration scenario');
     await db.execute(
       `INSERT INTO customer_loan_applications
         (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
@@ -232,6 +254,15 @@ try {
         [randomUUID(), applicationId, workflowCustomerId, formDefinition.id, Buffer.from('duplicate-response-version')],
       ),
       'a duplicate immutable application form response version',
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_form_responses
+          (id, application_id, customer_id, form_definition_id, response_version, encrypted_response, encryption_version)
+         VALUES (?, ?, ?, ?, 2, ?, 1)`,
+        [randomUUID(), applicationId, workflowCustomerId, formV2Id, Buffer.from('wrong-form-version')],
+      ),
+      'a response tied to a form version other than the application snapshot',
     );
     const documentId = randomUUID();
     await db.execute(
