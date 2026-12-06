@@ -55,6 +55,7 @@ export type CustomerAccountRouteOptions = {
   consentVersions: CustomerConsentVersions | null;
   applicationDeclarationVersion: string | null;
   documentStorageDirectory?: string | null;
+  documentEncryptionKeyHex?: string | null;
   verifyToken?: typeof verifyCustomerAccessToken;
   service?: CustomerAccountService;
   applicationService?: CustomerApplicationRouteService;
@@ -82,6 +83,7 @@ function configuredOptions(): CustomerAccountRouteOptions {
     profileEncryptionKeyHex: env.CUSTOMER_PROFILE_ENCRYPTION_KEY_HEX ?? null,
     applicationDeclarationVersion: env.CUSTOMER_APPLICATION_DECLARATION_VERSION ?? null,
     documentStorageDirectory: env.CUSTOMER_DOCUMENT_STORAGE_DIR ?? null,
+    documentEncryptionKeyHex: env.CUSTOMER_DOCUMENT_ENCRYPTION_KEY_HEX ?? null,
     consentVersions: env.CUSTOMER_PRIVACY_NOTICE_VERSION && env.CUSTOMER_TERMS_OF_SERVICE_VERSION
       ? {
         privacyNoticeVersion: env.CUSTOMER_PRIVACY_NOTICE_VERSION,
@@ -227,7 +229,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const applicationId = applicationIdSchema.safeParse(request.params.applicationId);
       const documentRequestId = applicationIdSchema.safeParse(request.params.documentRequestId);
       if (!applicationId.success || !documentRequestId.success) return reply.code(400).send({ error: 'Invalid application or document request identifier' });
-      if (!options.documentStorageDirectory) throw publicRouteError('Private customer document storage is not configured', 503);
+      if (!options.documentStorageDirectory || !options.documentEncryptionKeyHex) throw publicRouteError('Private customer document storage and encryption are not configured', 503);
       const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
       const filename = request.headers['x-document-filename'];
       const contentType = request.headers['x-document-content-type'];
@@ -235,7 +237,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
         return reply.code(400).send({ error: 'Document filename and content type headers are required' });
       }
       const result = await applicationService.uploadDocument(context, applicationId.data, documentRequestId.data,
-        filename, contentType.split(';')[0]?.trim(), bytes, options.documentStorageDirectory);
+        filename, contentType.split(';')[0]?.trim(), bytes, options.documentStorageDirectory, options.documentEncryptionKeyHex);
       return reply.code(201).send({ data: result });
     });
 
