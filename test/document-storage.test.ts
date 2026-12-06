@@ -107,4 +107,14 @@ describe('server filesystem document storage', () => {
     })).rejects.toMatchObject({ statusCode: 503 });
   });
 
+
+
+  it('removes only the incomplete staging copy during expiry cleanup', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await storage.deleteStagedObject(storageKey);
+    await expect(storage.finalizeUploadedObject(storageKey)).resolves.toBeNull();
+  });
+
 });
