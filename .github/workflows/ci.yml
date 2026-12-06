@@ -40,6 +40,12 @@ jobs:
       - run: npm run build
       - name: Build production API image with private document storage support
         run: docker build --file Dockerfile.api --tag loan-platform-api:ci .
+      - name: Validate private document storage Compose deployment
+        env:
+          DATABASE_URL: mysql://loan_app:ci-password@127.0.0.1:3306/loan_platform
+          CORS_ORIGIN: http://localhost:5173
+          DOCUMENT_ENCRYPTION_KEY_HEX: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose --file deploy/docker-compose.api.example.yml config --quiet
       - name: Verify API starts without administrator JWT settings
         shell: bash
         run: |
