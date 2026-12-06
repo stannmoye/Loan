@@ -76,8 +76,8 @@ export async function uploadCustomerApplicationDocument(
       }
       await chmod(directory, 0o700);
     }
-    await writeFile(absolutePath, encryptedBytes, { flag: 'wx', mode: 0o600 });
     fileCreated = true;
+    await writeFile(absolutePath, encryptedBytes, { flag: 'wx', mode: 0o600 });
     await connection.execute(
       `INSERT INTO customer_application_document_uploads
         (id, document_request_id, application_id, customer_id, storage_key, original_filename,
