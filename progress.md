@@ -712,3 +712,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added optional storage/scanner injection points to customer and staff route builders so a selected provider can be supplied at composition time without changing route contracts. The server still uses fail-closed defaults because no provider has been selected/configured.
 - Added MySQL CHECK/ENUM constraints for the PDF/JPEG/PNG allow-list, 10 MB maximum and SHA-256 format, plus an expiry index for future cleanup workers.
 - Added explicit immutable-object finalization to the provider contract: a provider must finalize an upload to a private immutable key under the expected customer/application/request prefix before the scanner runs.
+
+
+### CI feedback — optional provider arguments in staff route tests
+
+- The backend build passed on the prior document-adapter head, but two route assertions failed because the route builder explicitly forwarded optional provider arguments as `undefined` after the injection seam was added.
+- Updated the staff scan-retry and download-grant assertions to include those optional arguments. The portal type-check and interaction tests passed on that same head; browser checks were still running.
+- The latest route/provider-injection changes need a fresh exact-head backend and portal run.
