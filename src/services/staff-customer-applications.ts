@@ -1,6 +1,8 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../db/pool.js';
 import { canStaffTransitionApplication, type StaffApplicationStatus } from '../domain/staff-customer-applications.js';
+import type { StaffApplicationDocumentRequest } from '../domain/application-documents.js';
+import { randomUUID } from 'node:crypto';
 
 export class StaffApplicationError extends Error {
   readonly statusCode: number;
@@ -46,8 +48,13 @@ export async function getStaffApplication(applicationId: string) {
     `SELECT actor_type, actor_id, event_type, from_status, to_status, metadata_json, created_at
        FROM customer_loan_application_events
       WHERE application_id = ? ORDER BY created_at ASC, id ASC`, [applicationId]);
+  const [documents] = await pool.execute<RowDataPacket[]>(
+    `SELECT id, document_type, title, instructions, status, requested_by, requested_at,
+            reviewed_by, reviewed_at, review_reason, created_at, updated_at
+       FROM customer_application_document_requests
+      WHERE application_id = ? ORDER BY created_at ASC, id ASC`, [applicationId]);
   return { ...rows[0], product_terms_snapshot: parseJson(rows[0].product_terms_snapshot),
-    timeline: events.map(event => ({ ...event, metadata: parseJson(event.metadata_json) })) };
+    timeline: events.map(event => ({ ...event, metadata: parseJson(event.metadata_json) })), documents };
 }
 
 export async function transitionStaffApplication(applicationId: string, staffId: string,
@@ -83,6 +90,56 @@ export async function transitionStaffApplication(applicationId: string, staffId:
       [staffId, applicationId, JSON.stringify({ fromStatus, toStatus: status, reason })]);
     await connection.commit();
     return { id: applicationId, previousStatus: fromStatus, status };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+
+export async function requestStaffApplicationDocument(
+  applicationId: string, staffId: string, input: StaffApplicationDocumentRequest,
+) {
+  const connection = await pool.getConnection();
+  const documentId = randomUUID();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      'SELECT id, customer_id, status FROM customer_loan_applications WHERE id = ? FOR UPDATE',
+      [applicationId]);
+    const application = rows[0];
+    if (!application) throw new StaffApplicationError('Application not found', 404);
+    const fromStatus = String(application.status);
+    if (!['submitted', 'under_review', 'awaiting_documents'].includes(fromStatus)) {
+      throw new StaffApplicationError('Documents can only be requested while an application is under review');
+    }
+    await connection.execute(
+      `INSERT INTO customer_application_document_requests
+        (id, application_id, customer_id, document_type, title, instructions, requested_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [documentId, applicationId, application.customer_id, input.documentType,
+        input.title, input.instructions, staffId]);
+    const nextStatus = 'awaiting_documents';
+    if (fromStatus !== nextStatus) {
+      const [updated] = await connection.execute<ResultSetHeader>(
+        `UPDATE customer_loan_applications SET status = ?
+          WHERE id = ? AND status = ?`, [nextStatus, applicationId, fromStatus]);
+      if (updated.affectedRows !== 1) throw new StaffApplicationError('Application state changed; refresh and retry');
+    }
+    const metadata = JSON.stringify({ documentRequestId: documentId, documentType: input.documentType, title: input.title });
+    await connection.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'staff', ?, 'staff.application.document_requested', ?, ?, ?)`,
+      [applicationId, application.customer_id, staffId, fromStatus, nextStatus, metadata]);
+    await connection.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES (?, 'staff.application.document_requested', 'customer_loan_application', ?, ?)`,
+      [staffId, applicationId, metadata]);
+    await connection.commit();
+    return { id: documentId, applicationId, status: 'requested', applicationStatus: nextStatus };
   } catch (error) {
     await connection.rollback();
     throw error;
