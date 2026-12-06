@@ -186,12 +186,17 @@ try {
   await db.beginTransaction();
   try {
     await db.execute("INSERT INTO customer_accounts (id, status) VALUES (?, 'active')", [workflowCustomerId]);
+    const [[formDefinition]] = await db.query(
+      "SELECT id, definition_json FROM application_form_definitions WHERE form_code = 'customer-loan-application' AND active = 1 ORDER BY version_number DESC LIMIT 1",
+    );
+    assert.ok(formDefinition, 'an active versioned application form must be seeded');
     await db.execute(
       `INSERT INTO customer_loan_applications
         (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
-         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version, submitted_at)
-       VALUES (?, ?, ?, ?, 'submitted', '250.0000', 'USD', 90, JSON_OBJECT('version',1), 'ci-declaration-v1', CURRENT_TIMESTAMP(6))`,
-      [applicationId, workflowCustomerId, productId, version.id],
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version,
+         application_form_definition_id, application_form_snapshot, submitted_at)
+       VALUES (?, ?, ?, ?, 'submitted', '250.0000', 'USD', 90, JSON_OBJECT('version',1), 'ci-declaration-v1', ?, ?, CURRENT_TIMESTAMP(6))`,
+      [applicationId, workflowCustomerId, productId, version.id, formDefinition.id, JSON.stringify(formDefinition.definition_json)],
     );
     const [[workflowDefinition]] = await db.query(
       "SELECT id FROM application_workflow_definitions WHERE workflow_code = 'customer-loan-application' AND active = 1 ORDER BY version_number DESC LIMIT 1",
@@ -206,6 +211,21 @@ try {
         (workflow_instance_id, application_id, actor_type, actor_id, from_stage, to_stage, reason)
        VALUES (?, ?, 'staff', 'ci-reviewer', 'submitted', 'under_review', 'Integration review assignment')`,
       [workflowInstanceId, applicationId],
+    );
+    await db.execute(
+      `INSERT INTO application_form_responses
+        (id, application_id, customer_id, form_definition_id, response_version, encrypted_response, encryption_version)
+       VALUES (?, ?, ?, ?, 1, ?, 1)`,
+      [randomUUID(), applicationId, workflowCustomerId, formDefinition.id, Buffer.from('synthetic-encrypted-form-response')],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_form_responses
+          (id, application_id, customer_id, form_definition_id, response_version, encrypted_response, encryption_version)
+         VALUES (?, ?, ?, ?, 1, ?, 1)`,
+        [randomUUID(), applicationId, workflowCustomerId, formDefinition.id, Buffer.from('duplicate-response-version')],
+      ),
+      'a duplicate immutable application form response version',
     );
     const documentId = randomUUID();
     await db.execute(
@@ -255,7 +275,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, application workflow instances and transitions, and customer-owned document request constraints.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, immutable encrypted form response versions, transitions, and customer-owned document request constraints.');
 } finally {
   await db.end();
 }
