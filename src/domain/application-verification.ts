@@ -65,7 +65,6 @@ export type VerificationProviderResult = {
   outcome: VerificationProviderOutcome;
   providerReference?: string;
   resultCode: string;
-  summary: string;
   resultDigest?: string;
   receivedAt?: string;
 };
@@ -86,7 +85,6 @@ export const unavailableVerificationProvider: VerificationProvider = {
       environment: 'unconfigured',
       outcome: 'unavailable',
       resultCode: 'provider_not_configured',
-      summary: 'No identity or authenticity provider is configured. Human review remains required.',
     };
   },
 };
