@@ -12,6 +12,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends clamav clamav-freshclam \
+  && sed -i 's/^DatabaseOwner clamav$/DatabaseOwner node/' /etc/clamav/freshclam.conf \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /var/lib/loan-documents /var/lib/clamav /var/log/clamav \
   && chown -R node:node /var/lib/loan-documents /var/lib/clamav /var/log/clamav
