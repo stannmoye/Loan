@@ -57,6 +57,7 @@ export type VerificationProviderRequest = {
   customerId: string;
   verificationType: VerificationType;
   documentSubmissionId?: string;
+  signal?: AbortSignal;
 };
 
 export type VerificationProviderResult = {
