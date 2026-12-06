@@ -106,7 +106,7 @@ export async function runApplicationVerificationProviderCheck(
       reject(new ApplicationVerificationError('Verification provider timed out', 504));
     }, 15_000);
   });
-  let result;
+  let result: Awaited<ReturnType<VerificationProvider['verify']>>;
   try {
     result = await Promise.race([provider.verify({ ...request, signal: controller.signal }), timeoutResult]);
   } finally {
