@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const documentUploadRequestSchema = z.object({
-  fileName: z.string().trim().min(1).max(255).refine((value) => !value.includes('/') && !value.includes(String.fromCharCode(92)) && !/[\\u0000-\\u001f]/.test(value)),
+  fileName: z.string().trim().min(1).max(255).refine((value) => !value.includes('/') && !value.includes(String.fromCharCode(92)) && !value.split('').some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)),
   contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024),
   sha256: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
