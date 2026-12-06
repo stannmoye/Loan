@@ -25,6 +25,7 @@ export interface DocumentStorageProvider {
   createDownloadGrant(storageKey: string, expiresInSeconds: number): Promise<{ url: string; expiresAt: string }>;
   storeUploadedBytes?(storageKey: string, contentType: string, bytes: Buffer): Promise<void>;
   readStoredObject?(storageKey: string): Promise<StoredDocumentContent | null>;
+  deleteStagedObject?(storageKey: string): Promise<void>;
 }
 export interface DocumentScanner {
   scan(storageKey: string): Promise<'clean' | 'infected' | 'unavailable'>;
@@ -129,6 +130,12 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     const submissionId = storageKey.split('/').at(-1)!;
     return { url: '/api/v1/customer/me/document-submissions/' + submissionId + '/content',
       expiresAt: new Date(Date.now() + Math.min(expiresInSeconds, 300) * 1000).toISOString() };
+  }
+  async deleteStagedObject(storageKey: string): Promise<void> {
+    try { await unlink(this.stagingPath(storageKey)); }
+    catch (error) {
+      if ((error as { code?: string }).code !== 'ENOENT') throw error;
+    }
   }
   async readStoredObject(storageKey: string): Promise<StoredDocumentContent | null> {
     try {
