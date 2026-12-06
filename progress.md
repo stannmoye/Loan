@@ -836,3 +836,8 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Document checksums are calculated over plaintext during finalization and revalidated after authenticated decryption before every download. ClamAV receives a short-lived 0600 plaintext copy in the private temporary directory; the Compose deployment mounts `/tmp` as tmpfs.
 - Added tests for ciphertext-at-rest, wrong-key rejection, cross-path substitution rejection and key-missing fail-closed behavior. The production Compose example now requires `DOCUMENT_ENCRYPTION_KEY_HEX`; key custody and re-encryption requirements are documented.
 - Updated the API image to configure FreshClam to update its database as the non-root `node` user. Exact-head CI for these encryption/scanner changes is still required; the immediately preceding pre-encryption revision passed backend build/API image/unit/static/MySQL CI and portal build/interactions/image/browser checks.
+
+
+### Upload retry behavior
+
+- Made identical byte retries idempotent for an existing staging/finalized submission. A different payload cannot overwrite a staged or immutable document; the API returns a conflict instead. Added a regression test for both paths.
