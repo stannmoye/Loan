@@ -16,7 +16,7 @@
 - Each policy has a stable code and monotonically increasing version number.
 - Criteria have unique codes, a declared source category, required/optional status and integer basis-point weight.
 - Criterion weights must total exactly 10,000 basis points; risk-band thresholds must be strictly increasing.
-- The definition is canonicalized and SHA-256 hashed when saved. The hash and complete JSON definition are persisted together.
+- The definition is canonicalized and SHA-256 hashed when saved. The hash and complete JSON definition are persisted together. Reads and publication revalidate the schema, policy code and canonical hash; corrupted or tampered definitions fail closed.
 - Publication is maker-checker: the author cannot publish their own draft. A database check constraint independently enforces this rule.
 - Only one version per policy code may be published at a time. Publishing a later version supersedes the previous published version in the same transaction.
 - The only accepted decision mode is `advisory_only`. Policy publication does not approve, decline, fund, or otherwise change an application.
