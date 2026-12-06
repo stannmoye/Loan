@@ -6,8 +6,8 @@
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 33
-- `IN PROGRESS`: 27
+- `NOT STARTED`: 31
+- `IN PROGRESS`: 29
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -58,8 +58,8 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 25 | KYC integration | NOT STARTED | No identity provider adapters/cases. |
-| 26 | Document authenticity checks | NOT STARTED | No document verification capability. |
+| 25 | KYC integration | IN PROGRESS | Stage 7 adds application-scoped verification cases, provider-result provenance, separate provider-check and human-decision permissions, maker-checker review and an explicit unconfigured provider adapter. No identity provider, signed webhook or provider-specific sandbox is configured; no KYC result is represented as live. |
+| 26 | Document authenticity checks | IN PROGRESS | Staff can open an authenticity case only against an uploaded, malware-clean document belonging to the same application/customer; the case has immutable provider-result and human-review history. No document-authenticity provider is configured and no automated authenticity claim is made. |
 | 27 | Credit scoring | NOT STARTED | No credit data/model service. |
 | 28 | Automated risk assessment | NOT STARTED | Product risk-review metadata is not customer assessment. |
 | 29 | Fraud detection | NOT STARTED | No fraud signals/cases/investigation. |
