@@ -32,8 +32,11 @@ export function assertSecureGrantUrl(urlValue: string, expiresAtValue: string, m
   }
   const expiry = new Date(expiresAtValue).getTime();
   const now = Date.now();
-  if (url.protocol !== 'https:' || url.origin !== 'https://loan-internal.invalid' && !url.hostname ||
-      url.username || url.password || url.hash || !url.pathname.startsWith('/api/v1/') ||
+  const relativeApiPath = urlValue.startsWith('/') && !urlValue.startsWith('//') && !urlValue.includes('\\\\');
+  const safeOrigin = relativeApiPath
+    ? url.origin === 'https://loan-internal.invalid'
+    : url.protocol === 'https:';
+  if (!safeOrigin || url.username || url.password || url.hash || !url.pathname.startsWith('/api/v1/') ||
       !Number.isFinite(expiry) || expiry <= now || expiry > now + maximumSeconds * 1000 + 30000) {
     throw new ApplicationDocumentError('Storage provider returned an unsafe or invalid access grant', 502);
   }
