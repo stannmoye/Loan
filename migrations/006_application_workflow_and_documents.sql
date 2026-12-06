@@ -79,3 +79,13 @@ CREATE TABLE IF NOT EXISTS application_document_request_events (
     REFERENCES application_document_requests(id) ON DELETE RESTRICT,
   INDEX idx_document_request_events (document_request_id, created_at, id)
 ) ENGINE=InnoDB;
+
+-- Backfill workflow instances for applications created before this migration.
+INSERT IGNORE INTO application_workflow_instances
+  (id, application_id, workflow_definition_id, current_stage)
+SELECT UUID(), a.id, d.id, a.status
+  FROM customer_loan_applications a
+  JOIN application_workflow_definitions d
+    ON d.workflow_code = 'customer-loan-application' AND d.active = 1
+  LEFT JOIN application_workflow_instances w ON w.application_id = a.id
+ WHERE w.application_id IS NULL;
