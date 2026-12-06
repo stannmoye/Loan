@@ -10,7 +10,6 @@
 !.env.example
 
 # API image does not require portal assets, tests or documentation.
-apps
 test
 docs
 deploy
