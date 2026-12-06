@@ -267,6 +267,34 @@ describe("customer API client", () => {
     expect(blockedFetch).not.toHaveBeenCalled();
   });
 
+  it("uploads a customer document as binary with a fresh bearer token and no cookies", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      return response(201, { data: { id: "upload-1", documentRequestId: "request-1", status: "quarantined",
+        filename: "proof.pdf", contentType: "application/pdf", sizeBytes: 22, sha256: "a".repeat(64) } });
+    };
+    const api = createCustomerApiClient({
+      baseUrl: "https://api.example.test",
+      getAccessToken: async () => "fresh-upload-token",
+      fetchImpl,
+    });
+    const file = new File(["%PDF-1.7 test document"], "proof.pdf", { type: "application/pdf" });
+    await expect(api.uploadDocument?.("application-1", "request-1", file)).resolves.toMatchObject({
+      status: "quarantined", filename: "proof.pdf",
+    });
+    expect(requests[0]?.input).toBe("https://api.example.test/api/v1/customer/me/applications/application-1/documents/request-1");
+    expect(requests[0]?.init).toMatchObject({
+      method: "POST", body: file, credentials: "omit", cache: "no-store", redirect: "error",
+      headers: expect.objectContaining({
+        Authorization: "Bearer fresh-upload-token",
+        "Content-Type": "application/octet-stream",
+        "X-Document-Filename": "proof.pdf",
+        "X-Document-Content-Type": "application/pdf",
+      }),
+    });
+  });
+
   it("returns requested evidence requirements in customer application details", async () => {
     const application = {
       id: "application-123",
