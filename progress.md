@@ -743,3 +743,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - Added a bounded, lock-safe expiry worker that marks incomplete pending uploads expired in batches, writes submission/request events and emits an audit event.
 - Exposed it as `npm run jobs:expire-document-uploads`. Operations must schedule it and configure the chosen storage provider's lifecycle policy to remove abandoned staging objects; no scheduler or provider lifecycle is configured in this repository.
+
+
+### CI feedback — migration 008 SQL integrity
+
+- The backend build and 76/77 unit tests passed on the prior document lifecycle head, but migration 008 failed parsing because an edit had corrupted the checksum CHECK expression. Rewrote the migration cleanly and simplified the database check to a portable SHA-256 length constraint; application-level validation still enforces hexadecimal characters.
+- A new exact-head run must verify migration 008, MySQL integration, and the latest job/provider code.
