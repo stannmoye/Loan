@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { CustomerContext } from './customer-identity.js';
 import { pool } from '../db/pool.js';
@@ -471,7 +471,7 @@ export async function getCustomerDocumentContent(
 ) {
   if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key, original_filename, mime_type
+    \`SELECT storage_key, original_filename, mime_type, sha256
        FROM application_document_submissions
       WHERE id = ? AND customer_id = ? AND upload_status = 'uploaded'
         AND scan_status = 'clean' AND review_status = 'accepted' LIMIT 1\`,
@@ -479,7 +479,7 @@ export async function getCustomerDocumentContent(
   );
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
-  if (!object || object.contentType !== rows[0].mime_type) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
 
@@ -491,7 +491,7 @@ export async function getStaffDocumentContent(
 ) {
   if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key, original_filename, mime_type
+    \`SELECT storage_key, original_filename, mime_type, sha256
        FROM application_document_submissions
       WHERE id = ? AND application_id = ? AND document_request_id = ?
         AND upload_status = 'uploaded' AND scan_status = 'clean' LIMIT 1\`,
@@ -499,6 +499,6 @@ export async function getStaffDocumentContent(
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
-  if (!object || object.contentType !== rows[0].mime_type) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
