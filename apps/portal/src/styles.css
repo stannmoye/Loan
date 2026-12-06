@@ -6605,3 +6605,7 @@ button, .product-card, .overview-tile { -webkit-tap-highlight-color: transparent
 .server-document-status{flex:0 0 auto;padding:7px 10px;border-radius:999px;background:#edf4f0;color:#276a4e;font-size:10px;font-weight:700}
 .server-document-footnote{padding-top:4px}
 @media(max-width:640px){.server-document-panel{padding:14px;border-radius:15px}.server-document-request{align-items:stretch;flex-direction:column;gap:12px}.server-document-upload-control{align-items:stretch;flex-direction:column}.server-document-upload-control input{max-width:100%;width:100%}.server-document-upload-control button{width:100%}.server-document-error{align-items:stretch;flex-direction:column}}
+
+.server-document-status-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.server-document-download{display:inline-flex;align-items:center;gap:6px;border:1px solid #b9d6c8;border-radius:10px;padding:8px 11px;background:#f0f8f3;color:#176c4b;font-size:11px;font-weight:700;cursor:pointer}
+@media(max-width:640px){.server-document-status-group{justify-content:flex-start}}
