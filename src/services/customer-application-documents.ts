@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
 import type { CustomerContext } from './customer-identity.js';
 import { pool } from '../db/pool.js';
 import {
@@ -25,8 +25,10 @@ export async function uploadCustomerApplicationDocument(
   const file = validateCustomerDocument(contentType, bytes);
   const connection = await pool.getConnection();
   const uploadId = randomUUID();
-  const storageKey = resolve(context.customerId, applicationId, uploadId + '.quarantine');
+  const storageKey = [context.customerId, applicationId, uploadId + '.quarantine'].join('/');
   const absolutePath = resolve(storageDirectory, storageKey);
+  const storageRoot = resolve(storageDirectory) + '/';
+  if (!absolutePath.startsWith(storageRoot)) throw new CustomerDocumentUploadError('Invalid private storage location', 503);
   let fileCreated = false;
   try {
     await connection.beginTransaction();
