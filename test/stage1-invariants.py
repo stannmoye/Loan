@@ -52,6 +52,7 @@ assert "recommendation ENUM('further_human_review','request_information','escala
 assert 'approve' not in underwriting_schema.lower()
 assert "String(cases[0].opened_by) === actorId" in underwriting_service
 assert "String(cases[0].assigned_to ?? '') !== actorId" in underwriting_service
+assert "toStatus === 'in_review' && String(rows[0].opened_by) === actorId" in underwriting_service
 assert "String(cases[0].status) !== 'in_review'" in underwriting_service
 assert 'FOR UPDATE' in underwriting_service
 assert 'closed_no_recommendation' in underwriting_domain
