@@ -562,3 +562,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Registered the new routes in the Fastify server. Changes are isolated on `codex/loan-workflow-engine`; the default `main` branch has not been modified.
 - Validation: source and migration contracts were inspected against the current repository. Automated build, Vitest, static checks and MySQL integration checks have **not yet run** for this increment; pull-request CI is required before merge.
 - Limitations: this is a staff review API foundation, not a complete workflow builder, document collection/review system, underwriting engine, final loan approval, or live lending capability. Staff authorization depends on the configured RS256 issuer assigning `applications:read` and `applications:review`; maker-checker separation and jurisdictional approvals remain separate gates.
+
+
+## 2026-12-06 — Staff application review route hardening (exact-head CI pending)
+
+- Refactored the staff application route registration into an injectable route factory. Production continues to use the RS256 permission verifier; tests can inject a controlled authorizer and service without weakening production authorization.
+- Added Fastify injection tests for read permission, denied review permission, invalid UUIDs, bounded queue parameters, validated transition reasons, and rejection of forged staff identity fields.
+- The earlier branch head `1033feb06df57dcd737c58ad2f75b57d7801d3e6` passed GitHub Actions Stage 1 CI run [47641109531](https://github.com/stannmoye/Loan/actions/runs/47641109531), including the TypeScript build, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests.
+- That successful run predates the route-factory and route-test commits. Exact-head CI for the new changes is therefore pending; do not treat the previous green run as validation of this revision.
+- Scope remains limited to the staff application review API foundation. Secure document lifecycle, configurable workflow definitions, KYC, underwriting and customer-facing live status integration remain open.
