@@ -642,3 +642,14 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Dynamic form response encryption now uses a dedicated AES-256 key rather than reusing the customer profile encryption key. Application creation fails closed if the form key is absent, avoiding drafts that cannot be completed.
 - Added a route test for the missing-key failure path. The key is a deployment secret; only a placeholder is committed.
 - Exact-head CI remains pending for the admin form APIs and dedicated-key changes.
+
+
+## 2026-12-06 — Configurable, versioned application workflow administration
+
+- Added staff APIs to list workflow versions, create a new draft definition and activate a version.
+- Workflow authoring validates unique stages/transitions and enforces a platform allow-list. Approval, decline, funding and payment transitions cannot be added through this API.
+- Workflow activation requires `application_workflows:publish`, distinct from `application_workflows:write`; the author cannot activate their own definition. Version creation and activation are serialized with MySQL advisory locks and audited.
+- New applications pin the currently active workflow definition. Customer submission/withdrawal, staff review transitions and document requests now validate against the definition pinned to that specific application. Activating a newer definition does not alter existing application workflows.
+- Added route/domain tests and MySQL integration coverage for version uniqueness, active-version switching and immutable per-application workflow pinning.
+- Secure document binary upload, malware scanning, storage and review remain unavailable; document requests are still metadata only.
+- These workflow-administration changes were committed after the prior successful CI run and require exact-head verification.
