@@ -761,3 +761,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Backend CI passed on commit 43b8508: TypeScript build, API startup smoke, 77 unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
 - Portal type-check/build and customer interaction tests passed on the same head; deployment image build and desktop/mobile browser checks were still running.
 - The upload-expiry worker test and the final checksum column adjustment were added after that run, so the latest exact head still needs a complete rerun.
+
+
+### Exact-head verification — backend passed
+
+- Commit fb03a41: backend CI fully passed — TypeScript build, API startup smoke, 80 unit tests across 14 files, static checks, migrations 001–008, reference-data seed and MySQL 8.4 integration.
+- Portal type-check/build and customer interaction tests passed on the same commit. Deployment image build and Chromium desktop/mobile browser checks remain in progress.
