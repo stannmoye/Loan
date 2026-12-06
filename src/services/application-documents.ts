@@ -292,21 +292,25 @@ export async function createStaffDocumentDownloadGrant(
   requestId: string,
   submissionId: string,
   actorId: string,
-  storage: DocumentStorageProvider = documentStorageProvider,
+  _storage: DocumentStorageProvider = documentStorageProvider,
 ) {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT storage_key FROM application_document_submissions
+    \`SELECT storage_key FROM application_document_submissions
       WHERE id = ? AND document_request_id = ? AND application_id = ?
         AND upload_status = 'uploaded' AND scan_status = 'clean'
-      LIMIT 1`,
+      LIMIT 1\`,
     [submissionId, requestId, applicationId],
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available for staff review', 404);
-  const grant = await storage.createDownloadGrant(String(rows[0].storage_key), 300);
-  assertSecureGrantUrl(grant.url, grant.expiresAt, 300);
+  const grant = {
+    url: '/api/v1/admin/applications/' + encodeURIComponent(applicationId) +
+      '/document-requests/' + encodeURIComponent(requestId) +
+      '/submissions/' + encodeURIComponent(submissionId) + '/content',
+    expiresAt: new Date(Date.now() + 300_000).toISOString(),
+  };
   await pool.execute(
-    `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
-     VALUES (?, 'staff.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`,
+    \`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+     VALUES (?, 'staff.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))\`,
     [actorId, submissionId, applicationId, requestId],
   );
   return grant;
