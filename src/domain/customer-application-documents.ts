@@ -10,7 +10,8 @@ export class CustomerDocumentValidationError extends Error {
 }
 
 export function normalizeCustomerDocumentFilename(value: string | undefined): string {
-  if (!value || value.length > 255 || /[\\/\\r\\n\\0]/.test(value)) {
+  if (!value || value.length > 255 || value.includes('/') || value.includes(String.fromCharCode(92)) ||
+      [...value].some((character) => character.charCodeAt(0) < 32)) {
     throw new CustomerDocumentValidationError('A valid document filename is required');
   }
   const normalized = value.trim();
