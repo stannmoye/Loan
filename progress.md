@@ -653,3 +653,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added route/domain tests and MySQL integration coverage for version uniqueness, active-version switching and immutable per-application workflow pinning.
 - Secure document binary upload, malware scanning, storage and review remain unavailable; document requests are still metadata only.
 - These workflow-administration changes were committed after the prior successful CI run and require exact-head verification.
+
+
+### Follow-up — Enforce version-pinned workflow transition policy
+
+- Added a strict workflow definition schema with required core lifecycle stages and transitions, unique stages/edges, and a hard platform allow-list. Financial decision/funding edges cannot be configured.
+- Added staff workflow version list/create/activate APIs with distinct write/publish permissions, advisory-lock serialization, audit events and author-versus-publisher separation.
+- Staff document requests and stage changes now validate against the exact definition pinned to the application. Customer submit/withdraw transitions are also checked against that pinned version and written to immutable transition history.
+- Added domain/route tests and MySQL versioning/pinning checks. These changes are after the previous successful CI head and need a new exact-head run.
