@@ -230,6 +230,7 @@ function ApplicationJourney({
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [mutationLoading, setMutationLoading] = useState(false);
+  const [uploadingDocumentId, setUploadingDocumentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
 
@@ -282,6 +283,32 @@ function ApplicationJourney({
       ? preferredId
       : records[0]?.id ?? null;
     setSelectedId(nextId);
+  }
+
+  async function uploadSelectedDocument(documentRequestId: string, file: File) {
+    if (!applicationApi?.uploadDocument || !selected || selected.status !== "awaiting_documents") return;
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Choose a document no larger than 10 MB.");
+      return;
+    }
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+      setError("Only PDF, JPEG and PNG documents are accepted.");
+      return;
+    }
+    setUploadingDocumentId(documentRequestId);
+    setError("");
+    setActionMessage("");
+    try {
+      await applicationApi.uploadDocument(selected.id, documentRequestId, file);
+      await refreshApplications(selected.id);
+      const refreshed = await applicationApi.getApplication(selected.id);
+      setSelected(refreshed);
+      setActionMessage("Document received and held securely for security checks. It has not yet been verified.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The document could not be uploaded.");
+    } finally {
+      setUploadingDocumentId(null);
+    }
   }
 
   async function withdrawSelected() {
@@ -362,11 +389,35 @@ function ApplicationJourney({
             <div className="application-terms-note"><Info size={15} /><span>Product terms are shown from the version snapshot saved when this application was created. They are not a live offer or approval.</span></div>
             {(selected.documents?.length ?? 0) > 0 && <section className="application-live-timeline" aria-label="Requested application documents">
               <div className="customer-surface-heading"><div><Eyebrow>DOCUMENT REQUIREMENTS</Eyebrow><h3>Information requested</h3></div><span className="customer-soft-pill">{selected.documents?.length ?? 0} requests</span></div>
-              {(selected.documents ?? []).map((document) => <article className="application-live-event" key={document.id}>
-                <span className="application-event-marker"><FileCheck2 size={13} /></span>
-                <div><strong>{document.title}</strong><p>{document.instructions}</p><small>{document.document_type.replaceAll("_", " ")} · {document.status.replaceAll("_", " ")}</small><time>{formatApplicationDate(document.requested_at)}</time></div>
-              </article>)}
-              <p className="application-no-events">Secure file upload and resubmission are not enabled yet. Do not send sensitive documents through an unverified channel.</p>
+              {(selected.documents ?? []).map((document) => {
+                const uploads = (selected.uploadedDocuments ?? []).filter((upload) => upload.document_request_id === document.id);
+                const canUpload = Boolean(applicationApi.uploadDocument) && selected.status === "awaiting_documents" &&
+                  (document.status === "requested" || document.status === "rejected");
+                return <article className="application-live-event application-document-request" key={document.id}>
+                  <span className="application-event-marker"><FileCheck2 size={13} /></span>
+                  <div className="application-document-request-copy">
+                    <strong>{document.title}</strong><p>{document.instructions}</p>
+                    <small>{document.document_type.replaceAll("_", " ")} · {document.status.replaceAll("_", " ")}</small>
+                    <time>{formatApplicationDate(document.requested_at)}</time>
+                    {uploads.map((upload) => <span className="application-upload-state" key={upload.id}>
+                      <FileLock2 size={13} /> {upload.original_filename} · {upload.status === "quarantined" ? "Security checks pending — not verified" : upload.status}
+                    </span>)}
+                    {canUpload && <label className="application-document-upload">
+                      <UploadCloud size={15} /> {uploadingDocumentId === document.id ? "Uploading…" : document.status === "rejected" ? "Upload replacement" : "Choose document"}
+                      <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        aria-label={"Upload " + document.title} disabled={uploadingDocumentId !== null}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          if (file) void uploadSelectedDocument(document.id, file);
+                          event.currentTarget.value = "";
+                        }} />
+                    </label>}
+                  </div>
+                </article>;
+              })}
+              {!applicationApi.uploadDocument && <p className="application-no-events">Secure uploads are unavailable until this account is connected to the authenticated document service. Do not send sensitive documents through an unverified channel.</p>}
+              {applicationApi.uploadDocument && selected.status === "awaiting_documents" &&
+                <p className="application-no-events">Accepted formats: PDF, JPEG or PNG · Maximum 10 MB. Uploaded files remain quarantined until security checks and staff review are completed.</p>}
             </section>}
             <div className="application-live-timeline"><div className="customer-surface-heading"><div><Eyebrow>RECORDED HISTORY</Eyebrow><h3>Status timeline</h3></div><span className="customer-soft-pill">{selected.timeline?.length ?? 0} events</span></div>
               {(selected.timeline ?? []).map((event, index) => <article className="application-live-event" key={event.event_type + event.created_at + index}><span className="application-event-marker"><Check size={13} /></span><div><strong>{event.to_status ? applicationStatusLabel(event.to_status) : event.event_type.replaceAll(".", " ")}</strong><p>{event.event_type.replaceAll(".", " ")}</p><time>{formatApplicationDate(event.created_at)}</time></div></article>)}
