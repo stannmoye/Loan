@@ -23,7 +23,7 @@ function safeFileName(value: string): string {
   return value.replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 255);
 }
 
-function assertSecureGrantUrl(urlValue: string, expiresAtValue: string, maximumSeconds: number): void {
+export function assertSecureGrantUrl(urlValue: string, expiresAtValue: string, maximumSeconds: number): void {
   let url: URL;
   try {
     url = new URL(urlValue);
