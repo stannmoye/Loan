@@ -7,6 +7,7 @@ import { assertSecureGrantUrl } from '../src/services/application-documents.js';
 
 const storageKey = 'customers/11111111-1111-4111-8111-111111111111/applications/22222222-2222-4222-8222-222222222222/documents/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444';
 const pdf = Buffer.from('%PDF-1.7\nserver stored test document\n');
+const encryptionKey = 'ab'.repeat(32);
 
 describe('server filesystem document storage', () => {
   let root: string | undefined;
@@ -17,7 +18,7 @@ describe('server filesystem document storage', () => {
 
   it('stores uploads privately, finalizes immutably and verifies the content checksum', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
     const grant = await storage.createUploadGrant({
       storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
     });
@@ -37,19 +38,21 @@ describe('server filesystem document storage', () => {
     expect(content?.bytes.equals(pdf)).toBe(true);
     const filePath = path.join(root, 'objects', ...storageKey.split('/'));
     expect((await stat(filePath)).mode & 0o777).toBe(0o400);
-    await expect(readFile(filePath)).resolves.toEqual(pdf);
+    const encryptedFile = await readFile(filePath);
+    expect(encryptedFile.subarray(0, 8).toString('ascii')).toBe('LOANDOC1');
+    expect(encryptedFile.includes(pdf)).toBe(false);
   });
 
   it('rejects path traversal and content-type spoofing', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
     await expect(storage.storeUploadedBytes('../outside', 'application/pdf', pdf)).rejects.toThrow();
     await expect(storage.storeUploadedBytes(storageKey, 'image/png', pdf)).rejects.toThrow(/signature/i);
   });
 
   it('does not overwrite an already finalized immutable object', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
     await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
     await storage.finalizeUploadedObject(storageKey);
     await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', pdf)).rejects.toMatchObject({ code: 'EEXIST' });
@@ -66,13 +69,15 @@ describe('server filesystem document storage', () => {
 
   it('moves malware-positive documents out of the normal object namespace', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
     await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
     await storage.finalizeUploadedObject(storageKey);
     await storage.quarantineObject(storageKey);
     await expect(storage.readStoredObject(storageKey)).resolves.toBeNull();
     const quarantinedPath = path.join(root, 'quarantine', ...storageKey.split('/'));
-    await expect(readFile(quarantinedPath)).resolves.toEqual(pdf);
+    const quarantinedBytes = await readFile(quarantinedPath);
+    expect(quarantinedBytes.subarray(0, 8).toString('ascii')).toBe('LOANDOC1');
+    expect(quarantinedBytes.includes(pdf)).toBe(false);
     expect((await stat(quarantinedPath)).mode & 0o777).toBe(0o400);
   });
 
@@ -80,7 +85,7 @@ describe('server filesystem document storage', () => {
 
   it('refuses a configured directory that is not a mounted persistent volume when mount enforcement is enabled', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root, true);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, true, 0, encryptionKey);
     await expect(storage.isReady()).resolves.toBe(false);
     await expect(storage.createUploadGrant({
       storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
@@ -101,7 +106,7 @@ describe('server filesystem document storage', () => {
 
   it('refuses upload grants when the configured disk reserve cannot be maintained', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root, false, Number.MAX_SAFE_INTEGER);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, Number.MAX_SAFE_INTEGER, encryptionKey);
     await expect(storage.createUploadGrant({
       storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
     })).rejects.toMatchObject({ statusCode: 503 });
@@ -111,10 +116,21 @@ describe('server filesystem document storage', () => {
 
   it('removes only the incomplete staging copy during expiry cleanup', async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
-    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
     await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
     await storage.deleteStagedObject(storageKey);
     await expect(storage.finalizeUploadedObject(storageKey)).resolves.toBeNull();
+  });
+
+
+
+  it('fails closed when the AES-256 document encryption key is missing', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    await expect(storage.isReady()).resolves.toBe(false);
+    await expect(storage.createUploadGrant({
+      storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
+    })).rejects.toMatchObject({ statusCode: 503 });
   });
 
 });
