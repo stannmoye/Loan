@@ -63,7 +63,7 @@ describe('application workflow staff routes', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(authorize).toHaveBeenCalledWith(expect.anything(), 'applications:review');
-    expect(service.rescanDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer-1', undefined);
+    expect(service.rescanDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer-1', undefined, undefined);
     await app.close();
   });
 
