@@ -1,6 +1,6 @@
 # Feature Status and Evidence Register
 
-**As of:** 2026-11-19  
+**As of:** 2026-12-06  
 **Rule:** This is a delivery register, not a feature promise. Change a state only when concrete implementation and test/provider evidence support it. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for definitions and stage gates.
 
 ## Summary
@@ -51,7 +51,7 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 20 | Configurable workflow stages | NOT STARTED | Product approval workflow is not a general application workflow builder. |
 | 21 | Customer-specific workflows | NOT STARTED | No per-customer workflow instance. |
 | 22 | Document collection and resubmission | NOT STARTED | No secure document lifecycle. |
-| 23 | Application verification and review | IN PROGRESS | Permission-protected staff queue/detail/transition API added on `codex/loan-workflow-engine`; transitions require reasons and write transactional application timeline and audit events. CI and MySQL verification are pending; secure document review, evidence validation and full admin UI remain. |
+| 23 | Application verification and review | IN PROGRESS | Permission-protected staff queue/detail/transition API added on `codex/loan-workflow-engine`; transitions require reasons and write transactional application timeline and audit events. Domain tests and Fastify route tests cover permission enforcement, validation and forged actor fields. Earlier branch head passed backend/MySQL CI, but exact-head validation after the latest route-test refactor is pending; secure document review, evidence validation and full admin UI remain. |
 | 24 | Application decisions and appeals | NOT STARTED | Product approval decisions do not implement customer application decisions/appeals. |
 
 ## D. KYC, credit and risk
@@ -116,6 +116,8 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 60 | Testing, deployment and monitoring | IN PROGRESS | Root TypeScript/Vitest/static and MySQL 8.4 CI are rerun for every Stage 2 identity increment. The latest revision adds migration 004 and case-sensitive identity integration checks; its exact-head CI is pending. Production monitoring, key custody, performance, rollback and restore evidence remain. |
 
 ## Evidence updates
+
+| 2026-12-06 | Staff application review API branch head `1033feb06df57dcd737c58ad2f75b57d7801d3e6` | PASS: GitHub Actions Stage 1 CI run [47641109531](https://github.com/stannmoye/Loan/actions/runs/47641109531) completed build, unit tests, static checks, MySQL 8.4 migrations, seed and integration. This run predates the subsequent route-factory and route-test commits; exact-head CI is pending. |
 
 | Date | Evidence | Outcome |
 |---|---|---|
