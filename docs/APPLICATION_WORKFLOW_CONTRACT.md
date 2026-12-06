@@ -16,7 +16,10 @@ All endpoints require a verified customer bearer token. Customer identity is der
 | GET | `/api/v1/customer/me/applications/:applicationId` | Read one owned application and its timeline |
 | GET | `/api/v1/customer/me/applications/:applicationId/form` | Read the form definition and response version pinned to the application |
 | PUT | `/api/v1/customer/me/applications/:applicationId/form` | Validate and save a new encrypted response revision while the application is a draft |
-| GET | `/api/v1/customer/me/applications/:applicationId/documents` | List document requests for the caller's own application |
+| GET | `/api/v1/customer/me/applications/:applicationId/documents` | List document requests and latest submission/scan/review metadata |
+| POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant` | Request a short-lived private upload grant (returns 503 while storage is unconfigured) |
+| POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/complete` | Verify stored object metadata/checksum and record scan state |
+| GET | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/download` | Request a short-lived download grant only for accepted, clean documents |
 | POST | `/api/v1/customer/me/applications/:applicationId/submit` | Submit only after a response exists for the exact pinned form version |
 | POST | `/api/v1/customer/me/applications/:applicationId/withdraw` | Withdraw only while the configured workflow permits it |
 
@@ -36,6 +39,8 @@ Form answers are validated against the immutable form snapshot: unknown fields, 
 | GET | `/api/v1/admin/applications/:applicationId` | `applications:review` | Read review details, transitions and document requests |
 | POST | `/api/v1/admin/applications/:applicationId/transition` | `applications:review` | Apply an allowed stage transition with a reason |
 | POST | `/api/v1/admin/applications/:applicationId/document-requests` | `applications:review` | Request customer documents and move the application to the document stage |
+| GET | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/download` | `applications:review` | Request a short-lived staff download grant for a clean uploaded document |
+| POST | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/review` | `applications:review` | Accept/reject only after a clean scan, with a reason |
 
 Form/workflow authoring and publishing use separate permissions. The staff member who authored a version cannot activate it. Version creation and activation are serialized with MySQL advisory locks and written to the audit log.
 
@@ -58,7 +63,9 @@ Approval, decline, underwriting, funding, disbursement, repayment and payment tr
 
 ## Document boundary
 
-Staff can create customer-scoped document requests and customers can list them. The current increment stores request metadata and append-only request events only. It does **not** accept file bytes or expose upload/download links. Private object storage, malware scanning, file-type/size validation, retention, signed access grants and review/resubmission evidence are not configured. Do not mark document requirements as satisfied or claim that a file was verified.
+The API defines a private storage-provider contract, short-lived upload/download grant flows, versioned submission metadata, checksum/size/content-type verification, scan states and reasoned staff review. Uploads are restricted to PDF/JPEG/PNG and 10 MB; storage providers receive the size/checksum constraints. Customers can only request grants for their own application while it is awaiting documents. Staff review and customer/staff download grants require a clean scan; customer downloads additionally require staff acceptance.
+
+The default storage provider is deliberately unavailable (returns 503), and the default scanner reports unavailable. No S3-compatible/private object-storage implementation, malware-scanning provider, retention service or production secrets are configured. Consequently, no upload URL is currently issued and no document can become accepted through the live default configuration. Do not mark document requirements as satisfied or claim a file was received/verified until provider-backed integration and sandbox evidence exist.
 
 ## Acceptance evidence still required
 
