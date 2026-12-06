@@ -75,6 +75,7 @@ describe('server filesystem document storage', () => {
     await storage.finalizeUploadedObject(storageKey);
     await storage.quarantineObject(storageKey);
     await expect(storage.readStoredObject(storageKey)).resolves.toBeNull();
+    await expect(storage.readQuarantinedObject(storageKey)).resolves.toMatchObject({ contentType: 'application/pdf', bytes: pdf });
     const quarantinedPath = path.join(root, 'quarantine', ...storageKey.split('/'));
     const quarantinedBytes = await readFile(quarantinedPath);
     expect(quarantinedBytes.subarray(0, 8).toString('ascii')).toBe('LOANDOC1');
