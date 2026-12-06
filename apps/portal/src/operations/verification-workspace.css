@@ -24,7 +24,7 @@
 .verification-icon-button:disabled { opacity:.5; cursor:wait; }
 .verification-create-form,.verification-actions form,.verification-policy-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
 .verification-create-form label,.verification-actions label,.verification-policy-form label { display:grid; gap:6px; color:#43546a; font-size:11px; font-weight:750; letter-spacing:.04em; text-transform:uppercase; }
-.verification-create-form input,.verification-create-form select,.verification-create-form textarea,.verification-actions select,.verification-actions textarea,.verification-policy-form textarea { width:100%; min-width:0; border:1px solid #d7e0ea; border-radius:10px; padding:11px 12px; outline:none; color:#1d2d42; background:#fbfcfe; font:500 13px/1.5 inherit; text-transform:none; letter-spacing:normal; }
+.verification-create-form input,.verification-create-form select,.verification-create-form textarea,.verification-actions select,.verification-actions textarea,.verification-policy-form textarea { width:100%; min-width:0; border:1px solid #d7e0ea; border-radius:10px; padding:11px 12px; outline:none; color:#1d2d42; background:#fbfcfe; font-family:inherit; font-size:13px; font-weight:500; line-height:1.5; text-transform:none; letter-spacing:normal; }
 .verification-create-form input:focus,.verification-create-form select:focus,.verification-create-form textarea:focus,.verification-actions select:focus,.verification-actions textarea:focus,.verification-policy-form textarea:focus { border-color:#6e9ce8; box-shadow:0 0 0 3px rgba(37,99,235,.1); }
 .verification-create-form textarea,.verification-actions textarea { min-height:86px; resize:vertical; }
 .verification-full-field { grid-column:1/-1; }
