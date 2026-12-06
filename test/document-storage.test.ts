@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -142,6 +142,22 @@ describe('server filesystem document storage', () => {
     await writer.storeUploadedBytes(storageKey, 'application/pdf', pdf);
     await writer.finalizeUploadedObject(storageKey);
     await expect(reader.readStoredObject(storageKey)).resolves.toBeNull();
+  });
+
+
+
+  it('binds encrypted file contents to their storage key to prevent cross-customer object substitution', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
+    const otherKey = storageKey.replace('44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555');
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await storage.finalizeUploadedObject(storageKey);
+    const originalPath = path.join(root, 'objects', ...storageKey.split('/'));
+    const substitutedPath = path.join(root, 'objects', ...otherKey.split('/'));
+    await mkdir(path.dirname(substitutedPath), { recursive: true, mode: 0o700 });
+    await writeFile(substitutedPath, await readFile(originalPath), { mode: 0o400 });
+    await chmod(substitutedPath, 0o400);
+    await expect(storage.readStoredObject(otherKey)).resolves.toBeNull();
   });
 
 });
