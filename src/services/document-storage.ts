@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { mkdir, open, readFile, rename, stat } from 'node:fs/promises';
+import { chmod, link, mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -90,6 +90,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     if (contentTypeFromBytes(bytes) !== contentType) throw new Error('Document signature does not match declared type');
     const target = this.stagingPath(storageKey);
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+    await chmod(path.dirname(target), 0o700);
     const handle = await open(target, 'wx', 0o600);
     try {
       await handle.writeFile(bytes);
@@ -114,7 +115,10 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     const contentType = contentTypeFromBytes(bytes);
     if (!contentType || bytes.length < 1 || bytes.length > MAX_DOCUMENT_BYTES) return null;
     await mkdir(path.dirname(finalPath), { recursive: true, mode: 0o700 });
-    await rename(staged, finalPath);
+    await chmod(path.dirname(finalPath), 0o700);
+    await link(staged, finalPath);
+    await chmod(finalPath, 0o400);
+    await unlink(staged);
     return { immutableStorageKey: storageKey, contentType, sizeBytes: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex') };
   }
