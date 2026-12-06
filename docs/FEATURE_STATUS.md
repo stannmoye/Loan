@@ -64,7 +64,7 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 28 | Automated risk assessment | IN PROGRESS | Added versioned advisory risk policy drafts with unique criteria, integer basis-point weights summing to 10,000, ordered risk-band thresholds, canonical SHA-256 definition hashes, maker-checker publication and a single-published-version database constraint. No assessment execution, customer scoring, affordability calculation or automated decision is implemented. |
 | 29 | Fraud detection | NOT STARTED | No fraud signals/cases/investigation. |
 | 30 | Manual underwriting | NOT STARTED | No underwriting workspace. |
-| 31 | Maker-checker approval | IN PROGRESS | Starter has maker-checker workflow for product publication and a static invariant check; full financial/underwriting sensitive-action separation and DB integration verification remain. |
+| 31 | Maker-checker approval | IN PROGRESS | Separate actor/permission controls now cover product publication, verification-case decisions and risk-policy publication; the database also rejects self-publication of risk policies. Financial underwriting, application decisions and all funding/payment maker-checker gates remain unimplemented and disabled. |
 | 32 | Customer risk profiles | NOT STARTED | No controlled customer risk profile. |
 
 ## E. Contracts and loan servicing
