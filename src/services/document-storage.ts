@@ -184,7 +184,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
         sha256: createHash('sha256').update(existing).digest('hex') };
     }
     let bytes: Buffer;
-    try { bytes = decryptDocument(encrypted, this.encryptionKey()); } catch { return null; }
+    try { bytes = decryptDocument(encrypted, this.encryptionKey(), storageKey); } catch { return null; }
     const contentType = contentTypeFromBytes(bytes);
     if (!contentType || bytes.length < 1 || bytes.length > MAX_DOCUMENT_BYTES) return null;
     await mkdir(path.dirname(finalPath), { recursive: true, mode: 0o700 });
@@ -233,7 +233,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
   async readStoredObject(storageKey: string): Promise<StoredDocumentContent | null> {
     try {
       const encrypted = await readFile(this.objectPath(storageKey));
-      const bytes = decryptDocument(encrypted, this.encryptionKey());
+      const bytes = decryptDocument(encrypted, this.encryptionKey(), storageKey);
       const contentType = contentTypeFromBytes(bytes);
       return contentType ? { contentType, bytes } : null;
     } catch { return null; }
