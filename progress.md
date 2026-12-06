@@ -624,3 +624,13 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The default workflow definition includes the supported customer terminal states.
 - Strengthened the workflow-transition foreign key so a transition must reference the exact workflow instance belonging to that application.
 - MySQL integration fixtures now cover both customer submission and staff review transition records. These changes are awaiting the next exact-head CI run.
+
+
+## 2026-12-06 — Maker-checker application form version management
+
+- Added staff APIs to list form versions, create a new draft version and activate a version.
+- Version allocation is serialized with a MySQL advisory lock; the unique form-code/version key remains the final duplicate guard.
+- Form activation uses a separate `application_forms:publish` permission from `application_forms:write`, serializes concurrent activation and writes an audit event.
+- The form author cannot activate their own version. Existing applications retain their pinned form snapshot when a newer version becomes active.
+- Added route tests for permission separation, strict draft validation and invalid version identifiers; added MySQL integration coverage for version uniqueness, active-version switching and response-to-snapshot foreign-key enforcement.
+- These admin form API changes are not included in the previous successful CI run; exact-head CI remains required.
