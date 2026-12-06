@@ -50,6 +50,16 @@ export async function uploadCustomerApplicationDocument(
     if (!['requested', 'rejected'].includes(String(request.request_status))) {
       throw new CustomerDocumentUploadError('This document request is not awaiting a new submission');
     }
+    const [usageRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) AS upload_count, COALESCE(SUM(size_bytes), 0) AS total_bytes
+         FROM customer_application_document_uploads
+        WHERE document_request_id = ?`, [documentRequestId]);
+    if (Number(usageRows[0]?.upload_count ?? 0) >= 5) {
+      throw new CustomerDocumentUploadError('This document request has reached its upload attempt limit', 429);
+    }
+    if (Number(usageRows[0]?.total_bytes ?? 0) + file.sizeBytes > 50 * 1024 * 1024) {
+      throw new CustomerDocumentUploadError('This application has reached its document storage limit', 413);
+    }
 
     await mkdir(storageDirectory, { recursive: true, mode: 0o700 });
     const storageInfo = await lstat(storageDirectory);
