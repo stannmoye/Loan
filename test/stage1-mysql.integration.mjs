@@ -59,11 +59,11 @@ try {
   );
   assert.equal(Number(underwritingIndex.total), 1, 'only one active manual underwriting case per application must be enforced');
   const [[recommendationColumn]] = await db.query(
-    `SELECT column_type FROM information_schema.columns
+    `SELECT column_type AS columnType FROM information_schema.columns
       WHERE table_schema = DATABASE() AND table_name = 'manual_underwriting_recommendations'
         AND column_name = 'recommendation'`,
   );
-  assert.ok(recommendationColumn.column_type.includes('further_human_review'));
+  assert.ok(recommendationColumn.columnType.includes('further_human_review'));
   assert.ok(!recommendationColumn.column_type.includes('approve'), 'underwriting recommendation enum must not contain approval decisions');
 
   const [[category]] = await db.query("SELECT id FROM loan_categories WHERE code = 'personal-consumer'");
