@@ -451,4 +451,25 @@ describe('customer account API route contracts', () => {
     expect(service.revokeSession).toHaveBeenCalledWith(customerContext, customerContext.currentSessionId);
     await app.close();
   });
+
+
+  it('requires an authenticated customer session for direct server document upload and download', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const submissionId = 'c48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const upload = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/customer/me/document-submissions/' + submissionId + '/content',
+      headers: { 'content-type': 'application/pdf' },
+      payload: Buffer.from('%PDF-1.7\nnot uploaded without a session'),
+    });
+    const download = await app.inject({
+      method: 'GET',
+      url: '/api/v1/customer/me/document-submissions/' + submissionId + '/content',
+    });
+    expect(upload.statusCode).toBe(401);
+    expect(download.statusCode).toBe(401);
+    await app.close();
+  });
+
 });
