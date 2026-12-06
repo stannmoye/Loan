@@ -32,7 +32,7 @@ export function assertSecureGrantUrl(urlValue: string, expiresAtValue: string, m
   }
   const expiry = new Date(expiresAtValue).getTime();
   const now = Date.now();
-  const relativeApiPath = urlValue.startsWith('/') && !urlValue.startsWith('//') && !urlValue.includes('\\\\');
+  const relativeApiPath = urlValue.startsWith('/') && !urlValue.startsWith('//') && !urlValue.includes(String.fromCharCode(92));
   const safeOrigin = relativeApiPath
     ? url.origin === 'https://loan-internal.invalid'
     : url.protocol === 'https:';
