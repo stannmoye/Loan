@@ -946,3 +946,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Portal CI passed on the same code head: type-check/build, 36 component/API tests across 5 files, production deployment image build, 9 Playwright desktop/mobile checks and QA artifact upload.
 - Portal changes include the authenticated operations API client, verification queue/detail/create/provider-check/manual-review UI, advisory risk policy version listing/draft creation/publication UI, and a safe disconnected state when no admin identity callback is configured.
 - Subsequent commits update documentation only; no source, migration, test or deployment code changed after `ba44def`.
+
+
+### Risk policy integrity hardening (CI pending)
+
+- Risk policy list/read and publication now re-parse the stored JSON against the strict schema, verify the policy code matches the definition and recompute the canonical SHA-256 digest. Tampered or invalid definitions fail closed with a service-unavailable error.
+- Added regression tests for altered policy content, mismatched policy codes and successful canonical integrity verification.
