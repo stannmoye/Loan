@@ -14,6 +14,7 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in the deployment environment}
       DOCUMENT_STORAGE_ROOT: /var/lib/loan-documents
       DOCUMENT_STORAGE_REQUIRE_MOUNT: "true"
+      DOCUMENT_STORAGE_MIN_FREE_BYTES: "104857600"
       DOCUMENT_SCANNER_COMMAND: clamscan
     volumes:
       - loan_documents:/var/lib/loan-documents
