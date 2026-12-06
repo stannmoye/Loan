@@ -677,3 +677,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added tests for form/document response contracts, URL-encoded application IDs, PUT payloads and per-request token resolution.
 - Portal views remain sample-only; these methods are not wired into screens because the customer identity provider and dedicated form encryption secret are not configured. No document binary upload/download is exposed.
 - Portal CI is required on the exact updated head.
+
+
+### Portal CI feedback — updated API test doubles
+
+- Backend CI passed on the previous exact portal-client head: TypeScript build, 69 unit tests, static checks, migration, seed and MySQL 8.4 integration all succeeded.
+- Portal CI caught three CustomerApplicationApi test doubles that did not yet implement the newly added form/document methods. Updated those test doubles; the portal build and browser checks must be rerun on the latest head.
