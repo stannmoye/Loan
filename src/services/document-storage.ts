@@ -21,7 +21,7 @@ export type StoredDocumentMetadata = {
 
 export interface DocumentStorageProvider {
   createUploadGrant(input: DocumentUploadGrantInput): Promise<DocumentUploadGrant>;
-  verifyUploadedObject(storageKey: string): Promise<StoredDocumentMetadata | null>;
+  finalizeUploadedObject(storageKey: string): Promise<(StoredDocumentMetadata & { immutableStorageKey: string }) | null>;
   createDownloadGrant(storageKey: string, expiresInSeconds: number): Promise<{ url: string; expiresAt: string }>;
 }
 
@@ -41,7 +41,7 @@ export class UnavailableDocumentStorageProvider implements DocumentStorageProvid
   async createUploadGrant(): Promise<DocumentUploadGrant> {
     throw new DocumentStorageUnavailableError();
   }
-  async verifyUploadedObject(): Promise<StoredDocumentMetadata | null> {
+  async finalizeUploadedObject(): Promise<(StoredDocumentMetadata & { immutableStorageKey: string }) | null> {
     throw new DocumentStorageUnavailableError();
   }
   async createDownloadGrant(): Promise<{ url: string; expiresAt: string }> {
