@@ -262,6 +262,7 @@ export async function createStaffDocumentDownloadGrant(
   applicationId: string,
   requestId: string,
   submissionId: string,
+  actorId: string,
   storage: DocumentStorageProvider = documentStorageProvider,
 ) {
   const [rows] = await pool.execute<RowDataPacket[]>(
