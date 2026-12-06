@@ -179,7 +179,83 @@ try {
     throw error;
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history and security events.');
+  // Stage 6 workflow/document persistence uses synthetic data and is rolled back.
+  const workflowCustomerId = randomUUID();
+  const applicationId = randomUUID();
+  const workflowInstanceId = randomUUID();
+  await db.beginTransaction();
+  try {
+    await db.execute("INSERT INTO customer_accounts (id, status) VALUES (?, 'active')", [workflowCustomerId]);
+    await db.execute(
+      `INSERT INTO customer_loan_applications
+        (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version, submitted_at)
+       VALUES (?, ?, ?, ?, 'submitted', '250.0000', 'USD', 90, JSON_OBJECT('version',1), 'ci-declaration-v1', CURRENT_TIMESTAMP(6))`,
+      [applicationId, workflowCustomerId, productId, version.id],
+    );
+    const [[workflowDefinition]] = await db.query(
+      "SELECT id FROM application_workflow_definitions WHERE workflow_code = 'customer-loan-application' AND active = 1 ORDER BY version_number DESC LIMIT 1",
+    );
+    assert.ok(workflowDefinition, 'an active versioned application workflow must be seeded');
+    await db.execute(
+      'INSERT INTO application_workflow_instances (id, application_id, workflow_definition_id, current_stage) VALUES (?, ?, ?, ?)',
+      [workflowInstanceId, applicationId, workflowDefinition.id, 'submitted'],
+    );
+    await db.execute(
+      `INSERT INTO application_workflow_transitions
+        (workflow_instance_id, application_id, actor_type, actor_id, from_stage, to_stage, reason)
+       VALUES (?, ?, 'staff', 'ci-reviewer', 'submitted', 'under_review', 'Integration review assignment')`,
+      [workflowInstanceId, applicationId],
+    );
+    const documentId = randomUUID();
+    await db.execute(
+      `INSERT INTO application_document_requests
+        (id, application_id, customer_id, document_code, title, instructions, required, requested_by)
+       VALUES (?, ?, ?, 'proof_of_address', 'Proof of address', 'Provide an accepted recent address document', 1, 'ci-reviewer')`,
+      [documentId, applicationId, workflowCustomerId],
+    );
+    await db.execute(
+      `INSERT INTO application_document_request_events
+        (document_request_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'staff', 'ci-reviewer', 'document.requested', 'Required to complete application review')`,
+      [documentId],
+    );
+    const [[{ workflowCount }]] = await db.query(
+      'SELECT COUNT(*) AS workflowCount FROM application_workflow_instances WHERE application_id = ?',
+      [applicationId],
+    );
+    const [[{ transitionCount }]] = await db.query(
+      'SELECT COUNT(*) AS transitionCount FROM application_workflow_transitions WHERE application_id = ?',
+      [applicationId],
+    );
+    const [[{ documentCount }]] = await db.query(
+      'SELECT COUNT(*) AS documentCount FROM application_document_requests WHERE application_id = ? AND customer_id = ?',
+      [applicationId, workflowCustomerId],
+    );
+    assert.equal(Number(workflowCount), 1, 'each application must have one workflow instance');
+    assert.equal(Number(transitionCount), 1, 'workflow transitions must persist');
+    assert.equal(Number(documentCount), 1, 'document requests must be scoped to the owning customer');
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_document_requests
+          (id, application_id, customer_id, document_code, title, instructions, requested_by)
+         VALUES (?, ?, ?, 'wrong_owner_doc', 'Wrong owner', 'This must not attach to another customer', 'ci-reviewer')`,
+        [randomUUID(), applicationId, randomUUID()],
+      ),
+      'a document request attached to a different customer',
+    );
+    await expectReject(
+      () => db.execute(
+        'INSERT INTO application_workflow_instances (id, application_id, workflow_definition_id, current_stage) VALUES (?, ?, ?, ?)',
+        [randomUUID(), applicationId, workflowDefinition.id, 'submitted'],
+      ),
+      'a second workflow instance for the same application',
+    );
+  } finally {
+    await db.rollback();
+  }
+
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, application workflow instances and transitions, and customer-owned document request constraints.');
 } finally {
   await db.end();
 }
