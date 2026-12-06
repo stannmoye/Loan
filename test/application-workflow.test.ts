@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   applicationDocumentRequestSchema,
+  applicationWorkflowDefinitionSchema,
+  defaultApplicationWorkflowDefinition,
   applicationWorkflowTransitionSchema,
   validateApplicationWorkflowTransition,
 } from '../src/domain/application-workflow.js';
@@ -13,6 +15,18 @@ describe('application workflow policy', () => {
     expect(validateApplicationWorkflowTransition('draft', 'under_review', 'Start review')).not.toBeNull();
     expect(validateApplicationWorkflowTransition('under_review', 'funded', 'Fund it now')).not.toBeNull();
     expect(validateApplicationWorkflowTransition('declined', 'under_review', 'Reopen')).not.toBeNull();
+  });
+
+  it('accepts safe workflow definitions and rejects funding or approval transitions', () => {
+    expect(applicationWorkflowDefinitionSchema.safeParse(defaultApplicationWorkflowDefinition).success).toBe(true);
+    expect(applicationWorkflowDefinitionSchema.safeParse({
+      ...defaultApplicationWorkflowDefinition,
+      transitions: [...defaultApplicationWorkflowDefinition.transitions, { from: 'under_review', to: 'funded' }],
+    }).success).toBe(false);
+    expect(applicationWorkflowDefinitionSchema.safeParse({
+      ...defaultApplicationWorkflowDefinition,
+      stages: ['draft', 'submitted', 'submitted', 'awaiting_documents'],
+    }).success).toBe(false);
   });
 
   it('requires a meaningful reason for every staff transition', () => {
