@@ -76,4 +76,15 @@ describe('server filesystem document storage', () => {
     expect((await stat(quarantinedPath)).mode & 0o777).toBe(0o400);
   });
 
+
+
+  it('refuses a configured directory that is not a mounted persistent volume when mount enforcement is enabled', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root, true);
+    await expect(storage.isReady()).resolves.toBe(false);
+    await expect(storage.createUploadGrant({
+      storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
+    })).rejects.toMatchObject({ statusCode: 503 });
+  });
+
 });
