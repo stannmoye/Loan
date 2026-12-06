@@ -88,9 +88,42 @@ export type CustomerApplication = {
   timeline?: CustomerApplicationEvent[];
 };
 
+export type CustomerApplicationFormField =
+  | { code: string; label: string; required: boolean; type: "text" | "textarea"; maxLength: number }
+  | { code: string; label: string; required: boolean; type: "select"; options: string[] }
+  | { code: string; label: string; required: boolean; type: "boolean" };
+
+export type CustomerApplicationForm = {
+  applicationId: string;
+  form: {
+    code: string;
+    version: number;
+    title: string;
+    description: string;
+    fields: CustomerApplicationFormField[];
+  };
+  responseVersion: number | null;
+  submittedAt: string | null;
+  answers: Record<string, unknown> | null;
+};
+
+export type CustomerDocumentRequest = {
+  id: string;
+  document_code: string;
+  title: string;
+  instructions: string;
+  required: boolean;
+  status: "requested" | "uploaded" | "accepted" | "rejected" | "waived";
+  due_at: string | null;
+  created_at: string;
+};
+
 export type CustomerApplicationApi = {
   listApplications(): Promise<CustomerApplication[]>;
   getApplication(applicationId: string): Promise<CustomerApplication>;
+  getApplicationForm(applicationId: string): Promise<CustomerApplicationForm>;
+  saveApplicationForm(applicationId: string, answers: Record<string, unknown>): Promise<{ applicationId: string; responseVersion: number; saved: true }>;
+  listApplicationDocuments(applicationId: string): Promise<CustomerDocumentRequest[]>;
   submitApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
   withdrawApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
 };
@@ -137,7 +170,7 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
 
   async function request<T>(
     path: string,
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "PUT",
     body?: unknown,
   ): Promise<T> {
     let token: string | null;
@@ -221,6 +254,21 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
     getApplication(applicationId: string) {
       return request<CustomerApplication>(
         "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId), "GET",
+      );
+    },
+    getApplicationForm(applicationId: string) {
+      return request<CustomerApplicationForm>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/form", "GET",
+      );
+    },
+    saveApplicationForm(applicationId: string, answers: Record<string, unknown>) {
+      return request<{ applicationId: string; responseVersion: number; saved: true }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/form", "PUT", { answers },
+      );
+    },
+    listApplicationDocuments(applicationId: string) {
+      return request<CustomerDocumentRequest[]>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/documents", "GET",
       );
     },
     submitApplication(applicationId: string) {
