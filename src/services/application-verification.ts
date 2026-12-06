@@ -98,7 +98,20 @@ export async function runApplicationVerificationProviderCheck(
     ...(row.document_submission_id ? { documentSubmissionId: String(row.document_submission_id) } : {}),
   };
   // Provider calls occur outside transactions. No raw identity payload or document bytes are passed.
-  const result = await provider.verify(request);
+  const controller = new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const timeoutResult = new Promise<never>((_resolve, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort();
+      reject(new ApplicationVerificationError('Verification provider timed out', 504));
+    }, 15_000);
+  });
+  let result;
+  try {
+    result = await Promise.race([provider.verify({ ...request, signal: controller.signal }), timeoutResult]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
   if (!/^[a-z0-9][a-z0-9_-]{1,79}$/i.test(result.providerCode) ||
       !/^[a-z0-9][a-z0-9_.-]{1,99}$/i.test(result.resultCode) ||
       !['unconfigured', 'sandbox', 'production'].includes(result.environment) ||
