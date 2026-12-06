@@ -692,3 +692,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added customer upload-grant, completion and accepted/clean download-grant routes; staff review and staff download routes are permission-protected and scoped to the exact application/request/submission.
 - Upload metadata is limited to PDF/JPEG/PNG, 10 MB and safe filenames. Completion verifies provider-reported content type, exact size and SHA-256. Staff review is rejected unless the upload is present and scan status is clean; customer download additionally requires staff acceptance.
 - Added MySQL schema coverage for customer-owned submission rows and route/domain tests for upload metadata and scoped grants. Provider-specific storage/scanner integration remains an explicit acceptance blocker.
+
+
+### Follow-up — Scan-gated document lifecycle
+
+- Added staff scan retry for uploaded submissions whose scan was pending/unavailable; the retry remains unavailable until a scanner provider is configured.
+- Storage adapters must finalize uploads to immutable private keys before scanning. The service verifies the finalized key remains under the owning customer/application/request prefix, validates content type, exact byte size and SHA-256, and only permits review/download after a clean scan.
+- Added short-lived no-store customer/staff download grants and audit events; staff can inspect clean pending documents, while customers can download only accepted clean documents.
