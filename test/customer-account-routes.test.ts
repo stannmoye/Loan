@@ -316,6 +316,24 @@ describe('customer account API route contracts', () => {
     await app.close();
   });
 
+  it('keeps application creation disabled when the dedicated form encryption key is missing', async () => {
+    const { options } = makeOptions({ applicationFormEncryptionKeyHex: null });
+    const app = await createApp(options);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/customer/me/applications',
+      headers: { authorization: 'Bearer valid-customer-test-token' },
+      payload: {
+        productId: 12, currencyCode: 'NGN', requestedAmount: '125000.50',
+        requestedDurationDays: 180, applicantDeclarationVersion: 'declaration-v1',
+        declarationAccepted: true,
+      },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(options.applicationService?.create).not.toHaveBeenCalled();
+    await app.close();
+  });
+
   it('rejects client-supplied identity, status and stale declaration fields', async () => {
     const { options } = makeOptions();
     const app = await createApp(options);
