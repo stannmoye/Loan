@@ -104,6 +104,9 @@ describe("CustomerExperience", () => {
     const api: CustomerApplicationApi = {
       listApplications: vi.fn(async () => [record]),
       getApplication: vi.fn(async () => record),
+      getApplicationForm: vi.fn(),
+      saveApplicationForm: vi.fn(),
+      listApplicationDocuments: vi.fn(async () => []),
       submitApplication: vi.fn(async () => ({ id: record.id, status: "submitted" as const })),
       withdrawApplication: vi.fn(async () => ({ id: record.id, status: "withdrawn" as const })),
     };
@@ -140,6 +143,9 @@ describe("CustomerExperience", () => {
     const api: CustomerApplicationApi = {
       listApplications: vi.fn().mockResolvedValueOnce([record]).mockResolvedValueOnce([withdrawn]),
       getApplication: vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(withdrawn),
+      getApplicationForm: vi.fn(),
+      saveApplicationForm: vi.fn(),
+      listApplicationDocuments: vi.fn(async () => []),
       submitApplication: vi.fn(),
       withdrawApplication: vi.fn(async () => ({ id: record.id, status: "withdrawn" as const })),
     };
@@ -156,6 +162,8 @@ describe("CustomerExperience", () => {
   it("shows an accurate empty state when the customer has no application records", async () => {
     const api: CustomerApplicationApi = {
       listApplications: vi.fn(async () => []), getApplication: vi.fn(),
+      getApplicationForm: vi.fn(), saveApplicationForm: vi.fn(),
+      listApplicationDocuments: vi.fn(async () => []),
       submitApplication: vi.fn(), withdrawApplication: vi.fn(),
     };
     render(<CustomerExperience section="applications" onSectionChange={onSectionChange} onNotice={onNotice} applicationApi={api} />);
