@@ -571,3 +571,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The earlier branch head `1033feb06df57dcd737c58ad2f75b57d7801d3e6` passed GitHub Actions Stage 1 CI run [47641109531](https://github.com/stannmoye/Loan/actions/runs/47641109531), including the TypeScript build, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests.
 - That successful run predates the route-factory and route-test commits. Exact-head CI for the new changes is therefore pending; do not treat the previous green run as validation of this revision.
 - Scope remains limited to the staff application review API foundation. Secure document lifecycle, configurable workflow definitions, KYC, underwriting and customer-facing live status integration remain open.
+
+
+## 2026-12-06 — Staff application review verification expansion
+
+- The exact head `c278883eb904b306611ddf6aa8070ee7791b45c7` passed GitHub Actions Stage 1 CI run [47641433116](https://github.com/stannmoye/Loan/actions/runs/47641433116) after the injectable staff-route refactor and Fastify authorization/validation tests were added.
+- Extended the MySQL 8.4 integration suite to create a synthetic customer application, persist its submission and staff-review timeline events, update its state, link the staff action to the general audit table, and reject a timeline event whose customer does not own the application.
+- The new MySQL integration increment is committed as `b10ddec1319a37f550a66235f4d50ddbd45b619a`. Its exact-head CI run is pending; the earlier green run does not include this new integration test.
+- No production customer data is used by the new integration coverage; its records are synthetic and transactionally rolled back.
