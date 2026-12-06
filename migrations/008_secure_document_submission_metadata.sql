@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS application_document_submissions (
   UNIQUE KEY uq_application_document_revision (document_request_id, revision_number),
   UNIQUE KEY uq_application_document_storage_key (storage_key),
   CONSTRAINT chk_application_document_size CHECK (size_bytes BETWEEN 1 AND 10485760),
-  CONSTRAINT chk_application_document_sha256 CHECK (sha256 IS NULL OR sha256 REGEXP '^[A-Fa-f0-9]{64}$'),
+  CONSTRAINT chk_application_document_sha256 CHECK (sha256 IS NULL OR CHAR_LENGTH(sha256) = 64),
   CONSTRAINT fk_document_submission_request_owner FOREIGN KEY (document_request_id, application_id, customer_id)
     REFERENCES application_document_requests(id, application_id, customer_id) ON DELETE RESTRICT,
   INDEX idx_document_submission_customer (customer_id, application_id, document_request_id, revision_number),
