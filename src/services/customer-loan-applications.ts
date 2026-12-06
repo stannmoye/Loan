@@ -89,13 +89,25 @@ export async function createCustomerApplication(context: CustomerContext, input:
       requiresGuarantor: Boolean(product.requires_guarantor), riskReviewRequired: Boolean(product.risk_review_required),
       effectiveFrom: product.effective_from, effectiveUntil: product.effective_until,
     };
+    const [formRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id, definition_json FROM application_form_definitions
+        WHERE form_code = 'customer-loan-application' AND active = 1
+        ORDER BY version_number DESC LIMIT 1 FOR SHARE`,
+    );
+    const formDefinition = formRows[0];
+    if (!formDefinition) throw new CustomerApplicationError('No active application form is configured', 503);
+    const formSnapshot = typeof formDefinition.definition_json === 'string'
+      ? JSON.parse(formDefinition.definition_json) as object
+      : formDefinition.definition_json as object;
     await connection.execute(
       `INSERT INTO customer_loan_applications
         (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
-         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version)
-       VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)`,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version,
+         application_form_definition_id, application_form_snapshot)
+       VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)`,
       [id, context.customerId, product.id, product.version_id, input.requestedAmount,
-       input.currencyCode, input.requestedDurationDays, JSON.stringify(snapshot), input.applicantDeclarationVersion],
+       input.currencyCode, input.requestedDurationDays, JSON.stringify(snapshot), input.applicantDeclarationVersion,
+       formDefinition.id, JSON.stringify(formSnapshot)],
     );
     const [workflowInsert] = await connection.execute(
       `INSERT INTO application_workflow_instances (id, application_id, workflow_definition_id, current_stage)
@@ -127,6 +139,11 @@ export async function submitCustomerApplication(context: CustomerContext, applic
     const row = rows[0];
     if (!row) throw new CustomerApplicationError('Application not found', 404);
     if (row.status !== 'draft') throw new CustomerApplicationError('Only draft applications can be submitted');
+    const [formResponses] = await connection.execute<RowDataPacket[]>(
+      'SELECT id FROM application_form_responses WHERE application_id = ? AND customer_id = ? LIMIT 1',
+      [applicationId, context.customerId],
+    );
+    if (!formResponses[0]) throw new CustomerApplicationError('Complete and save the application form before submitting', 422);
     const [update] = await connection.execute<ResultSetHeader>(
       `UPDATE customer_loan_applications SET status = 'submitted', submitted_at = CURRENT_TIMESTAMP(6)
         WHERE id = ? AND customer_id = ? AND status = 'draft'`, [applicationId, context.customerId]);
