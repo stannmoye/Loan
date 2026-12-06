@@ -59,31 +59,41 @@ export async function createCustomerDocumentUploadGrant(
     ...(input.sha256 ? { expectedSha256: input.sha256.toLowerCase() } : {}),
     expiresInSeconds: 600,
   });
-  await pool.execute(
-    `INSERT INTO application_document_submissions
-      (id, document_request_id, application_id, customer_id, revision_number, storage_key,
-       original_filename, mime_type, size_bytes, sha256, upload_status, scan_status, review_status, upload_expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_upload', 'pending', 'pending', ?)`,
-    [submissionId, requestId, applicationId, context.customerId, revisionNumber, storageKey,
-      safeFileName(input.fileName), input.contentType, input.sizeBytes, input.sha256?.toLowerCase() ?? null, new Date(grant.expiresAt)],
-  );
-  await pool.execute(
-    `INSERT INTO application_document_submission_events
-      (submission_id, actor_type, actor_id, event_type, reason)
-     VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
-    [submissionId, `customer:${context.customerId}`],
-  );
-  await pool.execute(
-    `INSERT INTO application_document_request_events
-      (document_request_id, actor_type, actor_id, event_type, reason)
-     VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
-    [requestId, `customer:${context.customerId}`],
-  );
-  await pool.execute(
-    `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
-     VALUES (?, 'customer.document.upload_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?, 'revision', ?))`,
-    [`customer:${context.customerId}`, submissionId, applicationId, requestId, revisionNumber],
-  );
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute(
+      `INSERT INTO application_document_submissions
+        (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+         original_filename, mime_type, size_bytes, sha256, upload_status, scan_status, review_status, upload_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_upload', 'pending', 'pending', ?)`,
+      [submissionId, requestId, applicationId, context.customerId, revisionNumber, storageKey,
+        safeFileName(input.fileName), input.contentType, input.sizeBytes, input.sha256?.toLowerCase() ?? null, new Date(grant.expiresAt)],
+    );
+    await connection.execute(
+      `INSERT INTO application_document_submission_events
+        (submission_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
+      [submissionId, `customer:${context.customerId}`],
+    );
+    await connection.execute(
+      `INSERT INTO application_document_request_events
+        (document_request_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
+      [requestId, `customer:${context.customerId}`],
+    );
+    await connection.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES (?, 'customer.document.upload_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?, 'revision', ?))`,
+      [`customer:${context.customerId}`, submissionId, applicationId, requestId, revisionNumber],
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   return { submissionId, revisionNumber, upload: grant };
 }
 
