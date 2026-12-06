@@ -281,3 +281,56 @@ export async function createStaffDocumentDownloadGrant(
   );
   return grant;
 }
+
+export async function rescanApplicationDocumentSubmission(
+  applicationId: string,
+  requestId: string,
+  submissionId: string,
+  actorId: string,
+  scanner: DocumentScanner = documentScanner,
+) {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT storage_key, scan_status, upload_status
+       FROM application_document_submissions
+      WHERE id = ? AND application_id = ? AND document_request_id = ? LIMIT 1`,
+    [submissionId, applicationId, requestId],
+  );
+  const submission = rows[0];
+  if (!submission) throw new ApplicationDocumentError('Document submission not found', 404);
+  if (submission.upload_status !== 'uploaded' || !['pending', 'unavailable'].includes(String(submission.scan_status))) {
+    throw new ApplicationDocumentError('Only uploaded submissions awaiting a scan can be rescanned', 409);
+  }
+  const scanStatus = await scanner.scan(String(submission.storage_key));
+  if (scanStatus === 'unavailable') throw new ApplicationDocumentError('Malware scanning is not configured or unavailable', 503);
+  const requestStatus = scanStatus === 'clean' ? 'uploaded' : 'rejected';
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute(
+      'UPDATE application_document_submissions SET scan_status = ? WHERE id = ? AND scan_status IN (\'pending\', \'unavailable\')',
+      [scanStatus, submissionId],
+    );
+    await connection.execute(
+      'UPDATE application_document_requests SET status = ? WHERE id = ? AND application_id = ?',
+      [requestStatus, requestId, applicationId],
+    );
+    await connection.execute(
+      `INSERT INTO application_document_submission_events
+        (submission_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'staff', ?, ?, ?)`,
+      [submissionId, actorId, `document.rescan_${scanStatus}`, 'Staff requested a malware scan retry'],
+    );
+    await connection.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES (?, 'staff.document.rescanned', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?, 'scanStatus', ?))`,
+      [actorId, submissionId, applicationId, requestId, scanStatus],
+    );
+    await connection.commit();
+    return { submissionId, scanStatus, requestStatus };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
