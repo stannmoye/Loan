@@ -600,3 +600,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The corrected backend Stage 1 CI passed on `de887ff67bc2a6d7ab22f21d2ea17416c486c44c` (run [47642044078](https://github.com/stannmoye/Loan/actions/runs/47642044078)), including migration 006 and MySQL application/document ownership integration coverage.
 - Portal CI for the customer-facing evidence display and the exact latest combined branch head is still running. Do not treat the prior backend green run as verification of the later customer-route/UI test commits.
 - The portal still does not accept file uploads. This work surfaces actual staff-created requirements only when a trusted application API is configured; sample/preview mode remains separate.
+
+
+## 2026-12-06 — Document request and customer visibility CI acceptance
+
+- Latest implementation head `2ed1045f44f98a5325909f18880e5b9bd039945f` passed backend Stage 1 CI run [47642192211](https://github.com/stannmoye/Loan/actions/runs/47642192211): TypeScript build, API startup smoke test, Vitest, static checks, all migrations including 006, seed and MySQL 8.4 integration.
+- The same exact head passed Portal CI run [47642192162](https://github.com/stannmoye/Loan/actions/runs/47642192162): frontend type-check/build, interaction tests, deployment image build and desktop/mobile Playwright checks. Browser QA artifacts were uploaded by the workflow.
+- These checks verify the code in the test environment only. No production identity provider, object storage, malware scanning, KYC provider, lending corridor, loan disbursement, payment rail or production deployment has been configured.
+- PR #4 remains open and unmerged; all changes remain isolated on `codex/loan-workflow-engine`.
