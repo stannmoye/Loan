@@ -938,3 +938,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added a dedicated responsive KYC & verification workspace in the existing Operations navigation without changing the customer portal structure. It supports server-backed case queues, linked document references, provider result history, independent human review and advisory risk-policy version management.
 - The disconnected state explicitly shows that no administrator identity provider/token callback is configured and does not load fabricated customer cases. The default app preview does not instantiate the adapter.
 - Added API client tests, workspace interaction tests and navigation coverage for the safe disconnected state. Portal build, component tests and desktop/mobile browser QA are pending exact-head CI.
+
+
+### Stage 7 operations portal — exact-head CI passed
+
+- Code head `ba44def` passed backend CI: TypeScript build, production API image, Compose validation, API startup/auth/readiness smoke, 113 unit tests across 19 files, static checks, migrations 001–010, seed and MySQL 8.4 integration.
+- Portal CI passed on the same code head: type-check/build, 36 component/API tests across 5 files, production deployment image build, 9 Playwright desktop/mobile checks and QA artifact upload.
+- Portal changes include the authenticated operations API client, verification queue/detail/create/provider-check/manual-review UI, advisory risk policy version listing/draft creation/publication UI, and a safe disconnected state when no admin identity callback is configured.
+- Subsequent commits update documentation only; no source, migration, test or deployment code changed after `ba44def`.
