@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { chmod, link, mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { env } from '../config/env.js';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -165,6 +166,6 @@ export class UnavailableDocumentScanner implements DocumentScanner {
   async scan(): Promise<'unavailable'> { return 'unavailable'; }
 }
 
-const storageRoot = process.env.DOCUMENT_STORAGE_ROOT ?? null;
+const storageRoot = env.DOCUMENT_STORAGE_ROOT ?? null;
 export const documentStorageProvider: DocumentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot);
-export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, process.env.DOCUMENT_SCANNER_COMMAND ?? 'clamscan');
+export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, env.DOCUMENT_SCANNER_COMMAND);
