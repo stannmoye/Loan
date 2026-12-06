@@ -1,3 +1,28 @@
+## 2026-12-06 — Encrypted customer document submission (backend CI passed; portal browser checks pending)
+
+### Implemented on `codex/loan-workflow-engine`
+
+- Added migration 007 for customer application document uploads, metadata, hashes, ownership and quarantine state. Composite foreign keys bind every upload to the same customer, application and requested document.
+- Added authenticated binary uploads for PDF, JPEG and PNG, with signature checks, safe filenames, a 10 MiB per-file limit, five attempts per request and a 50 MiB total per application.
+- Files are encrypted at rest with AES-256-GCM using a separate `CUSTOMER_DOCUMENT_ENCRYPTION_KEY_HEX`; customer/application/request identifiers are authenticated as additional data.
+- Encrypted files are stored under opaque UUID names in a configured private absolute server directory, with restrictive permissions and no public download route. Failed database writes attempt to remove partial files.
+- Customer and staff application detail return upload metadata without exposing storage paths. The customer portal has an authenticated file picker and shows that quarantined uploads are not verified.
+- Updated `.env.example`, README, feature register and implementation notes.
+
+### Required deployment configuration and limits
+
+- Set `CUSTOMER_DOCUMENT_STORAGE_DIR` to a persistent private server-mounted directory outside the public web root.
+- Set a separate random 32-byte `CUSTOMER_DOCUMENT_ENCRYPTION_KEY_HEX` in the secret manager and back it up securely. Neither value is configured by default; uploads fail closed until both are set.
+- No malware scanner, staff file retrieval/review, retention cleanup, encryption-key rotation or orphan-file reconciliation is implemented. Quarantined evidence is not verified KYC and cannot trigger lending decisions.
+
+### Verification
+
+- Stage 1 CI passed on exact backend commit `d5870c3f36832e509d8b7146fa2e1aba4603c261`: TypeScript build, API startup, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests. [Run 47646117539](https://github.com/stannmoye/Loan/actions/runs/47646117539).
+- Portal CI for the same commit is still running its Chromium desktop/mobile browser checks; frontend build, interaction tests and deployment image build have passed.
+- PR #4 remains open and unmerged. The production identity provider and persistent storage volume are not configured.
+
+---
+
 # Project Progress
 
 ## 2026-11-20 — Customer application tracking integration increment (CI pending)
