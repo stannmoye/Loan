@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { chmod, link, mkdir, open, readFile, unlink } from 'node:fs/promises';
+import { access, chmod, link, mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { env } from '../config/env.js';
 import { promisify } from 'node:util';
@@ -57,10 +58,28 @@ function contentTypeFromBytes(bytes: Buffer): string | null {
 }
 
 export class ServerFilesystemDocumentStorageProvider implements DocumentStorageProvider {
-  constructor(private readonly storageRoot: string | null) {}
+  constructor(private readonly storageRoot: string | null, private readonly requireMount = false) {}
   private root(): string {
     if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) throw new DocumentStorageUnavailableError();
-    return path.resolve(this.storageRoot);
+    const resolved = path.resolve(this.storageRoot);
+    if (this.requireMount) {
+      let mountInfo: string;
+      try { mountInfo = readFileSync('/proc/self/mountinfo', 'utf8'); }
+      catch { throw new DocumentStorageUnavailableError(); }
+      const escaped = resolved.replace(/\\/g, '\\\\134').replace(/ /g, '\\040').replace(/\t/g, '\\011');
+      const mounted = mountInfo.split('\n').some(line => line.split(' ')[4] === escaped);
+      if (!mounted) throw new DocumentStorageUnavailableError();
+    }
+    return resolved;
+  }
+  async isReady(): Promise<boolean> {
+    try {
+      const root = this.root();
+      const info = await stat(root);
+      if (!info.isDirectory()) return false;
+      await access(root, 2);
+      return true;
+    } catch { return false; }
   }
   private objectPath(storageKey: string): string {
     const result = path.resolve(this.root(), 'objects', ...parseStorageKey(storageKey));
@@ -199,5 +218,8 @@ export class UnavailableDocumentScanner implements DocumentScanner {
 }
 
 const storageRoot = env.DOCUMENT_STORAGE_ROOT ?? null;
-export const documentStorageProvider: DocumentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot);
+export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT);
+export async function isDocumentStorageReady(): Promise<boolean> {
+  return documentStorageProvider.isReady();
+}
 export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, env.DOCUMENT_SCANNER_COMMAND);
