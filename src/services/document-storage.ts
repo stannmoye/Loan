@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { access, chmod, link, mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
+import { access, chmod, link, mkdir, open, readFile, stat, statfs, unlink } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { env } from '../config/env.js';
@@ -58,7 +58,7 @@ function contentTypeFromBytes(bytes: Buffer): string | null {
 }
 
 export class ServerFilesystemDocumentStorageProvider implements DocumentStorageProvider {
-  constructor(private readonly storageRoot: string | null, private readonly requireMount = false) {}
+  constructor(private readonly storageRoot: string | null, private readonly requireMount = false, private readonly minimumFreeBytes = 0) {}
   private root(): string {
     if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) throw new DocumentStorageUnavailableError();
     const resolved = path.resolve(this.storageRoot);
@@ -78,7 +78,8 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       const info = await stat(root);
       if (!info.isDirectory()) return false;
       await access(root, 2);
-      return true;
+      const capacity = await statfs(root);
+      return Number(capacity.bavail) * Number(capacity.bsize) >= this.minimumFreeBytes;
     } catch { return false; }
   }
   private objectPath(storageKey: string): string {
@@ -224,7 +225,7 @@ export class UnavailableDocumentScanner implements DocumentScanner {
 }
 
 const storageRoot = env.DOCUMENT_STORAGE_ROOT ?? null;
-export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT);
+export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT, env.DOCUMENT_STORAGE_MIN_FREE_BYTES);
 export async function isDocumentStorageReady(): Promise<boolean> {
   return documentStorageProvider.isReady();
 }
