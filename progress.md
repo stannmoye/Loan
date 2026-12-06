@@ -841,3 +841,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 ### Upload retry behavior
 
 - Made identical byte retries idempotent for an existing staging/finalized submission. A different payload cannot overwrite a staged or immutable document; the API returns a conflict instead. Added a regression test for both paths.
+
+
+### Verification — encrypted server storage increment passed CI
+
+- Backend CI passed on commit `dc80617`: production API image build, API startup/readiness smoke, TypeScript build, 94 unit tests across 15 files, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
+- Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image build, Chromium desktop/mobile browser checks and QA artifact upload all succeeded.
+- Follow-on changes after `dc80617` add ciphertext-tampering coverage, idempotent retry assertions, integrity-failure audit events and a Compose health-check startup allowance. A final exact-head rerun is still required.
