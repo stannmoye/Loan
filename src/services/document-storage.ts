@@ -111,6 +111,12 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     }
     if (contentTypeFromBytes(bytes) !== contentType) throw new Error('Document signature does not match declared type');
     const target = this.stagingPath(storageKey);
+    try {
+      await stat(this.objectPath(storageKey));
+      throw Object.assign(new Error('Document object is already finalized'), { code: 'EEXIST' });
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ENOENT') throw error;
+    }
     await mkdir(this.root(), { recursive: true, mode: 0o700 });
     await chmod(this.root(), 0o700);
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
