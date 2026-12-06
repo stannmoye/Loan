@@ -731,3 +731,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - Customer and staff upload/download grant responses are marked no-store. The API rejects non-HTTPS URLs, URLs with embedded credentials/fragments, expired grants and grants exceeding the configured short lifetime; upload grants must use PUT.
 - Upload finalization is required to return an immutable key under the exact customer/application/request prefix before malware scanning begins.
+
+
+### CI feedback — final staff download assertion
+
+- The backend build passed and 76 of 77 unit tests passed on the provider-injection head. One remaining staff download assertion still used the old fixture actor literal; it now expects `staff-reviewer-1`, matching the authenticated reviewer returned by the test harness.
+- Portal type-check and interaction tests passed on that head; image build and browser/device checks were still running. A fresh exact-head run is required.
