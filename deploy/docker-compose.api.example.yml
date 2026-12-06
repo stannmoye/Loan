@@ -1,0 +1,39 @@
+services:
+  loan-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in the deployment environment}
+      DOCUMENT_STORAGE_ROOT: /var/lib/loan-documents
+      DOCUMENT_ENCRYPTION_KEY_HEX: ${DOCUMENT_ENCRYPTION_KEY_HEX:?Set a dedicated 64-character AES-256-GCM key in the secret environment}
+      DOCUMENT_STORAGE_REQUIRE_MOUNT: "true"
+      DOCUMENT_STORAGE_MIN_FREE_BYTES: "104857600"
+      DOCUMENT_SCANNER_COMMAND: clamscan
+    volumes:
+      - loan_documents:/var/lib/loan-documents
+      - clamav_database:/var/lib/clamav
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+
+volumes:
+  loan_documents:
+  clamav_database:

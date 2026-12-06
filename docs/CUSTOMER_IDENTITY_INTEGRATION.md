@@ -54,7 +54,8 @@ Customer routes are disabled unless the separate identity and data-protection se
 | CUSTOMER_JWT_ISSUER | Yes | Exact customer token issuer |
 | CUSTOMER_JWT_AUDIENCE | Yes | Dedicated customer API audience |
 | CUSTOMER_JWT_PUBLIC_KEY_PEM | Yes | Customer provider SPKI public key only |
-| CUSTOMER_PROFILE_ENCRYPTION_KEY_HEX | Yes | Dedicated random 32-byte AES-256 key, represented by 64 hex characters |
+| CUSTOMER_PROFILE_ENCRYPTION_KEY_HEX | Yes | Dedicated random 32-byte AES-256 key for encrypted profile fields |
+| CUSTOMER_APPLICATION_FORM_ENCRYPTION_KEY_HEX | Before form APIs | Separate random 32-byte AES-256 key for encrypted dynamic form responses; do not reuse the profile key |
 | CUSTOMER_PRIVACY_NOTICE_VERSION | Yes | Exact published document identifier |
 | CUSTOMER_TERMS_OF_SERVICE_VERSION | Yes | Exact published document identifier |
 
@@ -74,6 +75,9 @@ All routes require Authorization: Bearer <customer-access-token> except for a ro
 | GET | /api/v1/customer/me/sessions | List recent sessions linked to the authenticated customer's account |
 | POST | /api/v1/customer/me/sessions/:sessionId/revoke | Revoke one session belonging to the authenticated customer |
 | POST | /api/v1/customer/auth/logout | Revoke the current local customer session |
+| GET | /api/v1/customer/me/applications/:applicationId/form | Read the versioned form pinned to the caller's own draft application |
+| PUT | /api/v1/customer/me/applications/:applicationId/form | Validate and save a new encrypted, immutable response revision for the caller's own draft application |
+| GET | /api/v1/customer/me/applications/:applicationId/documents | List document requests for the caller's own application; no file upload is enabled |
 
 The onboarding route is rate-limited. Unsupported fields are rejected; identity subject, email and verification status cannot be set through the onboarding body. Privacy notice and terms acknowledgements are required before account creation.
 
@@ -91,7 +95,7 @@ Migration 003_customer_identity_and_accounts.sql creates:
 - customer_consents: immutable acknowledgement rows tied to a customer and session, with document type, version and acceptance time.
 - customer_security_events: append-only application events for account creation, session start/revocation and profile/consent changes.
 
-Profile fields are encrypted with AES-256-GCM using a random nonce for each encryption. The internal customer UUID is authenticated as additional data so a ciphertext copied to a different account cannot be decrypted successfully. The database stores ciphertext, not the profile's email, display name, declared country or preferred locale in clear text.
+Profile fields are encrypted with AES-256-GCM using a random nonce for each encryption. Dynamic application form responses use a separate AES-256-GCM key and bind ciphertext to both the customer UUID and application UUID as authenticated additional data. Response revisions are append-only and the database stores encrypted bytes rather than form answers. The internal customer UUID is authenticated as additional data so a ciphertext copied to a different account cannot be decrypted successfully. The database stores ciphertext, not the profile's email, display name, declared country or preferred locale in clear text.
 
 The issuer and external subject are stored to support account resolution and remain pseudonymous identity data that must be protected as personal data. Do not place either value, email addresses, tokens, passwords, document contents or encryption keys in application logs or audit metadata.
 

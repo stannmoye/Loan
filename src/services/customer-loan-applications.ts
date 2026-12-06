@@ -4,6 +4,7 @@ import { pool } from '../db/pool.js';
 import { decryptCustomerProfile } from './customer-profile-crypto.js';
 import type { CustomerContext } from './customer-identity.js';
 import type { CreateCustomerLoanApplicationInput } from '../domain/customer-loan-application.js';
+import { validateApplicationWorkflowTransition } from '../domain/application-workflow.js';
 
 export class CustomerApplicationError extends Error {
   readonly statusCode: number;
@@ -89,14 +90,36 @@ export async function createCustomerApplication(context: CustomerContext, input:
       requiresGuarantor: Boolean(product.requires_guarantor), riskReviewRequired: Boolean(product.risk_review_required),
       effectiveFrom: product.effective_from, effectiveUntil: product.effective_until,
     };
+    const [formRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id, definition_json FROM application_form_definitions
+        WHERE form_code = 'customer-loan-application' AND active = 1
+        ORDER BY version_number DESC LIMIT 1 FOR SHARE`,
+    );
+    const formDefinition = formRows[0];
+    if (!formDefinition) throw new CustomerApplicationError('No active application form is configured', 503);
+    const formSnapshot = typeof formDefinition.definition_json === 'string'
+      ? JSON.parse(formDefinition.definition_json) as object
+      : formDefinition.definition_json as object;
     await connection.execute(
       `INSERT INTO customer_loan_applications
         (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
-         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version)
-       VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)`,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version,
+         application_form_definition_id, application_form_snapshot)
+       VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)`,
       [id, context.customerId, product.id, product.version_id, input.requestedAmount,
-       input.currencyCode, input.requestedDurationDays, JSON.stringify(snapshot), input.applicantDeclarationVersion],
+       input.currencyCode, input.requestedDurationDays, JSON.stringify(snapshot), input.applicantDeclarationVersion,
+       formDefinition.id, JSON.stringify(formSnapshot)],
     );
+    const [workflowInsert] = await connection.execute(
+      `INSERT INTO application_workflow_instances (id, application_id, workflow_definition_id, current_stage)
+       SELECT ?, ?, id, 'draft' FROM application_workflow_definitions
+        WHERE workflow_code = 'customer-loan-application' AND active = 1
+        ORDER BY version_number DESC LIMIT 1`,
+      [randomUUID(), id],
+    );
+    if ((workflowInsert as ResultSetHeader).affectedRows !== 1) {
+      throw new CustomerApplicationError('No active application workflow is configured', 503);
+    }
     await audit(connection, context.customerId, id, 'customer.application.created', null, 'draft', {
       productVersion: snapshot.versionNumber, currency: input.currencyCode,
     });
@@ -112,15 +135,44 @@ export async function submitCustomerApplication(context: CustomerContext, applic
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, status FROM customer_loan_applications WHERE id = ? AND customer_id = ? FOR UPDATE',
+      'SELECT id, status, application_form_definition_id FROM customer_loan_applications WHERE id = ? AND customer_id = ? FOR UPDATE',
       [applicationId, context.customerId]);
     const row = rows[0];
     if (!row) throw new CustomerApplicationError('Application not found', 404);
     if (row.status !== 'draft') throw new CustomerApplicationError('Only draft applications can be submitted');
+    const [formResponses] = await connection.execute<RowDataPacket[]>(
+      'SELECT id FROM application_form_responses WHERE application_id = ? AND customer_id = ? AND form_definition_id = ? LIMIT 1',
+      [applicationId, context.customerId, row.application_form_definition_id],
+    );
+    if (!formResponses[0]) throw new CustomerApplicationError('Complete and save the application form before submitting', 422);
+    const [workflowRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT w.id, w.current_stage, d.definition_json
+         FROM application_workflow_instances w
+         JOIN application_workflow_definitions d ON d.id = w.workflow_definition_id
+        WHERE w.application_id = ? FOR UPDATE`,
+      [applicationId],
+    );
+    const workflow = workflowRows[0];
+    if (!workflow || workflow.current_stage !== 'draft') throw new CustomerApplicationError('Application workflow is unavailable or inconsistent');
+    const workflowDefinition = typeof workflow.definition_json === 'string'
+      ? JSON.parse(workflow.definition_json) as object
+      : workflow.definition_json as object;
+    const transitionError = validateApplicationWorkflowTransition('draft', 'submitted', 'Customer submitted application', workflowDefinition);
+    if (transitionError) throw new CustomerApplicationError(transitionError, 422);
     const [update] = await connection.execute<ResultSetHeader>(
       `UPDATE customer_loan_applications SET status = 'submitted', submitted_at = CURRENT_TIMESTAMP(6)
         WHERE id = ? AND customer_id = ? AND status = 'draft'`, [applicationId, context.customerId]);
     if (update.affectedRows !== 1) throw new CustomerApplicationError('Application state changed; refresh and retry');
+    await connection.execute(
+      "UPDATE application_workflow_instances SET current_stage = 'submitted' WHERE id = ?",
+      [workflow.id],
+    );
+    await connection.execute(
+      `INSERT INTO application_workflow_transitions
+        (workflow_instance_id, application_id, actor_type, actor_id, from_stage, to_stage, reason)
+       VALUES (?, ?, 'customer', ?, 'draft', 'submitted', 'Customer submitted application')`,
+      [workflow.id, applicationId, `customer:${context.customerId}`],
+    );
     await audit(connection, context.customerId, applicationId, 'customer.application.submitted', 'draft', 'submitted');
     await connection.commit();
     return { id: applicationId, status: 'submitted' };
@@ -140,10 +192,37 @@ export async function withdrawCustomerApplication(context: CustomerContext, appl
     if (!['draft', 'submitted', 'awaiting_documents'].includes(String(row.status))) {
       throw new CustomerApplicationError('This application can no longer be withdrawn');
     }
+    const [workflowRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT w.id, w.current_stage, d.definition_json
+         FROM application_workflow_instances w
+         JOIN application_workflow_definitions d ON d.id = w.workflow_definition_id
+        WHERE w.application_id = ? FOR UPDATE`,
+      [applicationId],
+    );
+    const workflow = workflowRows[0];
+    if (!workflow || workflow.current_stage !== row.status) throw new CustomerApplicationError('Application workflow is unavailable or inconsistent');
+    const workflowDefinition = typeof workflow.definition_json === 'string'
+      ? JSON.parse(workflow.definition_json) as object
+      : workflow.definition_json as object;
+    const transitionError = validateApplicationWorkflowTransition(
+      String(row.status) as import('../domain/application-workflow.js').ApplicationWorkflowStatus,
+      'withdrawn', 'Customer withdrew application', workflowDefinition,
+    );
+    if (transitionError) throw new CustomerApplicationError(transitionError, 422);
     const [update] = await connection.execute<ResultSetHeader>(
       `UPDATE customer_loan_applications SET status = 'withdrawn'
         WHERE id = ? AND customer_id = ? AND status = ?`, [applicationId, context.customerId, row.status]);
     if (update.affectedRows !== 1) throw new CustomerApplicationError('Application state changed; refresh and retry');
+    await connection.execute(
+      "UPDATE application_workflow_instances SET current_stage = 'withdrawn' WHERE id = ?",
+      [workflow.id],
+    );
+    await connection.execute(
+      `INSERT INTO application_workflow_transitions
+        (workflow_instance_id, application_id, actor_type, actor_id, from_stage, to_stage, reason)
+       VALUES (?, ?, 'customer', ?, ?, 'withdrawn', 'Customer withdrew application')`,
+      [workflow.id, applicationId, `customer:${context.customerId}`, row.status],
+    );
     await audit(connection, context.customerId, applicationId, 'customer.application.withdrawn', String(row.status), 'withdrawn');
     await connection.commit();
     return { id: applicationId, status: 'withdrawn' };

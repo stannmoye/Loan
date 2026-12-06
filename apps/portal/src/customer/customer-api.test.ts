@@ -200,6 +200,70 @@ describe("customer API client", () => {
     await expect(api.getMe()).rejects.toMatchObject({ statusCode: 502 });
   });
 
+  it("reads the pinned application form, saves answers with PUT and lists owned document requests", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const form = {
+      applicationId: "application/123",
+      form: {
+        code: "customer-loan-application",
+        version: 2,
+        title: "Loan application details",
+        description: "Provide the information requested.",
+        fields: [
+          { code: "loan_purpose", label: "Loan purpose", type: "select", required: true, options: ["Education", "Business"] },
+        ],
+      },
+      responseVersion: 1,
+      submittedAt: "2026-12-06T10:00:00.000Z",
+      answers: { loan_purpose: "Education" },
+    };
+    const documents = [{
+      id: "document-request-1",
+      document_code: "proof_of_address",
+      title: "Proof of address",
+      instructions: "Provide an accepted recent address document",
+      required: true,
+      status: "requested",
+      due_at: null,
+      created_at: "2026-12-06T10:00:00.000Z",
+    }];
+    const payloads: unknown[] = [
+      form,
+      { applicationId: "application/123", responseVersion: 2, saved: true },
+      documents,
+    ];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      return response(200, { data: payloads.shift() });
+    };
+    const getAccessToken = vi.fn(async () => "fresh-customer-token");
+    const api = createCustomerApiClient({
+      baseUrl: "https://api.example.test",
+      getAccessToken,
+      fetchImpl,
+    });
+
+    await expect(api.getApplicationForm("application/123")).resolves.toEqual(form);
+    await expect(api.saveApplicationForm("application/123", { loan_purpose: "Education" })).resolves.toMatchObject({ responseVersion: 2 });
+    await expect(api.listApplicationDocuments("application/123")).resolves.toEqual(documents);
+
+    expect(requests.map((request) => request.input)).toEqual([
+      "https://api.example.test/api/v1/customer/me/applications/application%2F123/form",
+      "https://api.example.test/api/v1/customer/me/applications/application%2F123/form",
+      "https://api.example.test/api/v1/customer/me/applications/application%2F123/documents",
+    ]);
+    expect(requests[0]?.init?.method).toBe("GET");
+    expect(requests[1]?.init?.method).toBe("PUT");
+    expect(requests[1]?.init?.body).toBe(JSON.stringify({ answers: { loan_purpose: "Education" } }));
+    expect(requests[2]?.init?.method).toBe("GET");
+    for (const request of requests) {
+      expect(request.init?.credentials).toBe("omit");
+      expect(request.init?.cache).toBe("no-store");
+      expect(request.init?.redirect).toBe("error");
+    }
+    expect(getAccessToken).toHaveBeenCalledTimes(3);
+  });
+
   it("loads application history and sends customer-scoped submit and withdraw actions", async () => {
     const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
     const application = {
@@ -265,6 +329,79 @@ describe("customer API client", () => {
     });
     await expect(unauthenticated.listApplications()).rejects.toMatchObject({ statusCode: 401 });
     expect(blockedFetch).not.toHaveBeenCalled();
+  });
+
+
+
+  it("uploads document bytes only to the same-origin Loan API and completes the server-side workflow", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      const url = String(input);
+      if (url.endsWith('/upload-grant')) {
+        return response(201, { data: {
+          submissionId: 'submission-123',
+          revisionNumber: 1,
+          upload: {
+            url: '/api/v1/customer/me/document-submissions/submission-123/content',
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/pdf' },
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          },
+        } });
+      }
+      if (init?.method === 'PUT') return { ok: true, status: 200 } as Response;
+      return response(200, { data: {
+        submissionId: 'submission-123', uploadStatus: 'uploaded', scanStatus: 'unavailable', requestStatus: 'uploaded_pending_scan',
+      } });
+    };
+    const getAccessToken = vi.fn(async () => 'fresh-document-token');
+    const api = createCustomerApiClient({
+      baseUrl: 'https://api.example.test',
+      getAccessToken,
+      fetchImpl,
+    });
+    const file = new File(['%PDF-1.7\nvalid fixture'], 'proof.pdf', { type: 'application/pdf' });
+
+    await expect(api.uploadApplicationDocument?.('application-123', 'request-123', file))
+      .resolves.toMatchObject({ submissionId: 'submission-123', scanStatus: 'unavailable' });
+    expect(requests).toHaveLength(3);
+    expect(requests[0]?.input).toBe('https://api.example.test/api/v1/customer/me/applications/application-123/documents/request-123/upload-grant');
+    expect(requests[1]?.input).toBe('https://api.example.test/api/v1/customer/me/document-submissions/submission-123/content');
+    expect(requests[1]?.init?.method).toBe('PUT');
+    expect(requests[1]?.init?.body).toBe(file);
+    expect((requests[1]?.init?.headers as Record<string, string>).Authorization).toBe('Bearer fresh-document-token');
+    expect(requests[2]?.input).toBe('https://api.example.test/api/v1/customer/me/applications/application-123/documents/request-123/submissions/submission-123/complete');
+    expect(getAccessToken).toHaveBeenCalledTimes(3);
+  });
+
+
+
+  it("downloads accepted documents only from the same-origin authenticated Loan API", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const bytes = new Blob(["%PDF-1.7\naccepted document"], { type: "application/pdf" });
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      if (String(input).endsWith("/download")) {
+        return response(200, { data: {
+          url: "/api/v1/customer/me/document-submissions/submission-456/content",
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        } });
+      }
+      return { ok: true, status: 200, blob: async () => bytes } as Response;
+    };
+    const getAccessToken = vi.fn(async () => "fresh-download-token");
+    const api = createCustomerApiClient({
+      baseUrl: "https://api.example.test",
+      getAccessToken,
+      fetchImpl,
+    });
+    await expect(api.downloadApplicationDocument?.("application-456", "request-456", "submission-456")).resolves.toBe(bytes);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.input).toBe("https://api.example.test/api/v1/customer/me/document-submissions/submission-456/content");
+    expect(requests[1]?.init?.headers).toMatchObject({ Authorization: "Bearer fresh-download-token" });
+    expect(requests[1]?.init?.cache).toBe("no-store");
+    expect(getAccessToken).toHaveBeenCalledTimes(2);
   });
 
 });

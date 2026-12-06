@@ -552,3 +552,367 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Reworked the closing Help Centre banner with a more prominent support action, restrained decorative detail and improved small-screen layout.
 - Preserved existing category content and navigation; no lending offers, rates, product eligibility or personalized financial recommendations were added.
 - Automated tests and browser visual verification remain deferred under the current design-first instruction; this increment is not runtime-verified.
+
+
+## 2026-12-06 — Stage 6 application workflow and document request foundation
+
+### Implemented on `feat/stage-6-application-workflow`
+
+- Added migration `006_application_workflow_and_documents.sql`: versioned workflow definitions, one workflow instance per application, append-only staff transition history, customer-scoped document requests and immutable document-request events. Existing applications receive workflow instances during migration.
+- New applications pin the active workflow definition version in the same transaction as application creation. Submission, withdrawal and staff transitions keep the workflow stage synchronized with the application status.
+- Added a constrained initial state machine: submitted → under review → awaiting documents → under review. The engine rejects unconfigured transitions, requires a meaningful reason and does not expose approval, decline, funding or payment transitions.
+- Added permission-protected staff endpoints for review queue, application review detail, stage transitions and document requests. All staff actions record actor/reason in application history and the general audit log within the transaction.
+- Added a customer-authenticated endpoint to list document requests for the caller's own application only.
+- Added domain tests for permitted/forbidden transitions, reason requirements, strict request validation and duplicate document-code rejection.
+
+### Boundaries and outstanding work
+
+- Document requests are metadata only. No file upload is accepted: private object storage, malware scanning, file validation, access grants and retention controls are not configured. The portal must continue to show uploads as unavailable.
+- This is not a configurable workflow editor, KYC/verification provider, underwriting decision, offer, contract, disbursement, repayment, ledger or payment implementation.
+- The feature register remains `IN PROGRESS`; no Stage 6 acceptance gate is claimed complete.
+
+### Verification
+
+- Repository write access confirmed by successful creation of the feature branch and sequential commits.
+- Domain tests were added but have not yet been executed in this environment. TypeScript build, full Vitest suite, migration/seed and MySQL 8.4 integration checks are pending exact-head CI.
+- No production provider, jurisdiction, document storage or lending corridor is enabled.
+
+### Next gate
+
+- Run exact-head backend CI and fix compile/unit/static/MySQL failures.
+- Add MySQL integration coverage for workflow backfill, application-to-instance consistency, transaction rollback, transition ordering and customer document isolation.
+- Then add secure document-storage adapter contracts and staff/customer UI integration only after its provider/security configuration is selected.
+
+
+### Follow-up — CI feedback and database coverage
+
+- The first pull-request CI run reached the TypeScript build and identified two incorrect imports (the existing application UUID schema was imported from the wrong domain module, and the customer document-list function from the wrong service module). Both imports were corrected in subsequent branch commits.
+- Added route tests for staff review permission invocation, rejection of unsupported stage/document inputs, and propagation of the authenticated staff actor.
+- Extended the MySQL 8.4 integration script with synthetic, transaction-rolled-back checks for seeded workflow definitions, unique workflow instances, persisted transition history, document request ownership constraints and duplicate-instance rejection.
+- Increased document-request event reason capacity to match the validated request length.
+- The first CI run predates these fixes and integration additions. A fresh exact-head run is still required; no test or migration gate is marked passed from that earlier run.
+
+
+## 2026-12-06 — Versioned dynamic application forms and encrypted responses
+
+- Added migration `007_versioned_application_forms.sql` with versioned form definitions, immutable per-application form snapshots and append-only response revisions stored as encrypted binary data.
+- Seeded an initial application form definition with controlled choice fields and an optional text area. New applications pin the active form version during creation; existing applications are backfilled to the initial form version.
+- Added strict form-definition and answer validation: required fields, allowed selections, text limits, duplicate field identifiers and unknown client fields are checked server-side.
+- Added customer-authenticated form read/save endpoints. Responses are encrypted with AES-256-GCM; customer ID and application ID are authenticated as additional data, preventing ciphertext reuse across accounts or applications.
+- Form saves create a new immutable response version and append application/audit events. Application submission now requires a saved response for the exact form version pinned to that application.
+- Added domain and cryptographic tests, plus MySQL integration coverage for form-definition seed and immutable response-version constraints.
+
+### Verification and remaining boundaries
+
+- These form changes were committed after the prior successful CI run. They are not covered by that run; a new exact-head CI run is required.
+- Form definitions are currently seeded/versioned in the database; there is no staff form editor or approval/publishing UI.
+- Form answers are encrypted at rest, but production key management/rotation and portal integration remain unconfigured. No secure document binary upload is enabled.
+- Stage 6 remains IN PROGRESS pending build, tests, migration and database evidence.
+
+
+### Follow-up — Form API coverage and version binding
+
+- Added customer-route tests for reading the pinned form and saving answers through the authenticated customer context; extra client-controlled customer/status fields are rejected.
+- Tightened MySQL ownership constraints so a response row must reference the exact form-definition version pinned to its application, not merely any valid form definition.
+- Form response reads and version increments are scoped to the pinned definition; submission checks that a response exists for that same definition.
+- Extended the MySQL integration fixture to exercise versioned form definition and encrypted response revision constraints. Exact-head CI is pending for these additions.
+
+
+### Follow-up — Complete workflow event history and ownership constraints
+
+- Customer submission and withdrawal now append explicit workflow transition records, in addition to customer application events and audit events.
+- The default workflow definition includes the supported customer terminal states.
+- Strengthened the workflow-transition foreign key so a transition must reference the exact workflow instance belonging to that application.
+- MySQL integration fixtures now cover both customer submission and staff review transition records. These changes are awaiting the next exact-head CI run.
+
+
+## 2026-12-06 — Maker-checker application form version management
+
+- Added staff APIs to list form versions, create a new draft version and activate a version.
+- Version allocation is serialized with a MySQL advisory lock; the unique form-code/version key remains the final duplicate guard.
+- Form activation uses a separate `application_forms:publish` permission from `application_forms:write`, serializes concurrent activation and writes an audit event.
+- The form author cannot activate their own version. Existing applications retain their pinned form snapshot when a newer version becomes active.
+- Added route tests for permission separation, strict draft validation and invalid version identifiers; added MySQL integration coverage for version uniqueness, active-version switching and response-to-snapshot foreign-key enforcement.
+- These admin form API changes are not included in the previous successful CI run; exact-head CI remains required.
+
+
+### Follow-up — Application form key separation
+
+- Added optional `CUSTOMER_APPLICATION_FORM_ENCRYPTION_KEY_HEX` and documented it in `.env.example` and the customer integration contract.
+- Dynamic form response encryption now uses a dedicated AES-256 key rather than reusing the customer profile encryption key. Application creation fails closed if the form key is absent, avoiding drafts that cannot be completed.
+- Added a route test for the missing-key failure path. The key is a deployment secret; only a placeholder is committed.
+- Exact-head CI remains pending for the admin form APIs and dedicated-key changes.
+
+
+## 2026-12-06 — Configurable, versioned application workflow administration
+
+- Added staff APIs to list workflow versions, create a new draft definition and activate a version.
+- Workflow authoring validates unique stages/transitions and enforces a platform allow-list. Approval, decline, funding and payment transitions cannot be added through this API.
+- Workflow activation requires `application_workflows:publish`, distinct from `application_workflows:write`; the author cannot activate their own definition. Version creation and activation are serialized with MySQL advisory locks and audited.
+- New applications pin the currently active workflow definition. Customer submission/withdrawal, staff review transitions and document requests now validate against the definition pinned to that specific application. Activating a newer definition does not alter existing application workflows.
+- Added route/domain tests and MySQL integration coverage for version uniqueness, active-version switching and immutable per-application workflow pinning.
+- Secure document binary upload, malware scanning, storage and review remain unavailable; document requests are still metadata only.
+- These workflow-administration changes were committed after the prior successful CI run and require exact-head verification.
+
+
+### Follow-up — Enforce version-pinned workflow transition policy
+
+- Added a strict workflow definition schema with required core lifecycle stages and transitions, unique stages/edges, and a hard platform allow-list. Financial decision/funding edges cannot be configured.
+- Added staff workflow version list/create/activate APIs with distinct write/publish permissions, advisory-lock serialization, audit events and author-versus-publisher separation.
+- Staff document requests and stage changes now validate against the exact definition pinned to the application. Customer submit/withdraw transitions are also checked against that pinned version and written to immutable transition history.
+- Added domain/route tests and MySQL versioning/pinning checks. These changes are after the previous successful CI head and need a new exact-head run.
+
+
+### CI feedback — workflow transition validation order
+
+- The first workflow-administration CI build caught a TypeScript definite-assignment error: staff transition validation referenced the workflow instance before loading it.
+- Reordered the service to load and lock the pinned workflow instance before validating its transition definition. The prior failure was compile-time only; the full suite did not run on that attempt.
+- A new exact-head CI run is required after this fix.
+
+
+## 2026-12-06 — Portal customer application API client extension
+
+- Extended `apps/portal/src/customer/customer-api.ts` with typed methods to read a pinned application form, save answer revisions via PUT and list customer-owned document requests.
+- Kept fresh bearer-token resolution per request, HTTPS enforcement for remote APIs, `credentials: omit`, `cache: no-store` and `redirect: error`.
+- Added tests for form/document response contracts, URL-encoded application IDs, PUT payloads and per-request token resolution.
+- Portal views remain sample-only; these methods are not wired into screens because the customer identity provider and dedicated form encryption secret are not configured. No document binary upload/download is exposed.
+- Portal CI is required on the exact updated head.
+
+
+### Portal CI feedback — updated API test doubles
+
+- Backend CI passed on the previous exact portal-client head: TypeScript build, 69 unit tests, static checks, migration, seed and MySQL 8.4 integration all succeeded.
+- Portal CI caught three CustomerApplicationApi test doubles that did not yet implement the newly added form/document methods. Updated those test doubles; the portal build and browser checks must be rerun on the latest head.
+
+
+## 2026-12-06 — Secure document submission adapter boundary
+
+- Added migration 008 for versioned document submissions, private storage keys, upload expiry, SHA-256 metadata, scan/review states and append-only submission events.
+- Added a fail-closed storage-provider interface and scanner interface. The default storage provider returns 503; the default scanner reports unavailable. No provider credentials or file storage implementation are assumed.
+- Added customer upload-grant, completion and accepted/clean download-grant routes; staff review and staff download routes are permission-protected and scoped to the exact application/request/submission.
+- Upload metadata is limited to PDF/JPEG/PNG, 10 MB and safe filenames. Completion verifies provider-reported content type, exact size and SHA-256. Staff review is rejected unless the upload is present and scan status is clean; customer download additionally requires staff acceptance.
+- Added MySQL schema coverage for customer-owned submission rows and route/domain tests for upload metadata and scoped grants. Provider-specific storage/scanner integration remains an explicit acceptance blocker.
+
+
+### Follow-up — Scan-gated document lifecycle
+
+- Added staff scan retry for uploaded submissions whose scan was pending/unavailable; the retry remains unavailable until a scanner provider is configured.
+- Storage adapters must finalize uploads to immutable private keys before scanning. The service verifies the finalized key remains under the owning customer/application/request prefix, validates content type, exact byte size and SHA-256, and only permits review/download after a clean scan.
+- Added short-lived no-store customer/staff download grants and audit events; staff can inspect clean pending documents, while customers can download only accepted clean documents.
+
+
+### CI feedback — exact optional checksum field
+
+- The first document-submission CI build caught an exact-optional-property TypeScript error when the optional expected SHA-256 was passed as `undefined`. The service now omits that property entirely when no checksum was supplied.
+- Portal type-check and interaction tests passed on the same earlier head; desktop/mobile browser checks were still running at that time. A fresh exact-head backend and portal run is required.
+
+
+### Follow-up — Provider injection and database-level document constraints
+
+- Added optional storage/scanner injection points to customer and staff route builders so a selected provider can be supplied at composition time without changing route contracts. The server still uses fail-closed defaults because no provider has been selected/configured.
+- Added MySQL CHECK/ENUM constraints for the PDF/JPEG/PNG allow-list, 10 MB maximum and SHA-256 format, plus an expiry index for future cleanup workers.
+- Added explicit immutable-object finalization to the provider contract: a provider must finalize an upload to a private immutable key under the expected customer/application/request prefix before the scanner runs.
+
+
+### CI feedback — optional provider arguments in staff route tests
+
+- The backend build passed on the prior document-adapter head, but two route assertions failed because the route builder explicitly forwarded optional provider arguments as `undefined` after the injection seam was added.
+- Updated the staff scan-retry and download-grant assertions to include those optional arguments. The portal type-check and interaction tests passed on that same head; browser checks were still running.
+- The latest route/provider-injection changes need a fresh exact-head backend and portal run.
+
+
+### CI feedback — staff actor fixture correction
+
+- The backend build passed on the provider-injection head, but two staff document route tests expected the wrong fixture actor string. The route correctly supplied `staff-reviewer-1`; both assertions now match the authenticated test actor.
+- Portal CI passed type-check and interaction tests on that earlier head; its browser/device checks were still in progress. A new exact-head run is required after the test correction and subsequent document lifecycle changes.
+
+
+### Follow-up — Private access grant validation
+
+- Customer and staff upload/download grant responses are marked no-store. The API rejects non-HTTPS URLs, URLs with embedded credentials/fragments, expired grants and grants exceeding the configured short lifetime; upload grants must use PUT.
+- Upload finalization is required to return an immutable key under the exact customer/application/request prefix before malware scanning begins.
+
+
+### CI feedback — final staff download assertion
+
+- The backend build passed and 76 of 77 unit tests passed on the provider-injection head. One remaining staff download assertion still used the old fixture actor literal; it now expects `staff-reviewer-1`, matching the authenticated reviewer returned by the test harness.
+- Portal type-check and interaction tests passed on that head; image build and browser/device checks were still running. A fresh exact-head run is required.
+
+
+### Follow-up — Expired upload grant cleanup
+
+- Added a bounded, lock-safe expiry worker that marks incomplete pending uploads expired in batches, writes submission/request events and emits an audit event.
+- Exposed it as `npm run jobs:expire-document-uploads`. Operations must schedule it and configure the chosen storage provider's lifecycle policy to remove abandoned staging objects; no scheduler or provider lifecycle is configured in this repository.
+
+
+### CI feedback — migration 008 SQL integrity
+
+- The backend build and 76/77 unit tests passed on the prior document lifecycle head, but migration 008 failed parsing because an edit had corrupted the checksum CHECK expression. Rewrote the migration cleanly and simplified the database check to a portable SHA-256 length constraint; application-level validation still enforces hexadecimal characters.
+- A new exact-head run must verify migration 008, MySQL integration, and the latest job/provider code.
+
+
+### Follow-up — Expiry worker test coverage
+
+- Added unit coverage for bounded batch validation, row locking with SKIP LOCKED, transactional expiry updates, submission/request event writes, audit emission and connection release.
+
+
+### Verification — backend migration and integration pass
+
+- Backend CI passed on commit 43b8508: TypeScript build, API startup smoke, 77 unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
+- Portal type-check/build and customer interaction tests passed on the same head; deployment image build and desktop/mobile browser checks were still running.
+- The upload-expiry worker test and the final checksum column adjustment were added after that run, so the latest exact head still needs a complete rerun.
+
+
+### Exact-head verification — backend passed
+
+- Commit fb03a41: backend CI fully passed — TypeScript build, API startup smoke, 80 unit tests across 14 files, static checks, migrations 001–008, reference-data seed and MySQL 8.4 integration.
+- Portal type-check/build and customer interaction tests passed on the same commit. Deployment image build and Chromium desktop/mobile browser checks remain in progress.
+
+
+### Portal verification update
+
+- On the exact backend-verified head, portal type-check/build, customer interaction tests and the Blitz deployment image build have all passed. Chromium installation completed/in progress and desktop/mobile browser checks are the remaining portal gate.
+
+
+### Exact-head verification — portal browser checks passed
+
+- Portal CI completed successfully on commit fb03a41: type-check/build, customer interaction tests, deployment image build, Chromium installation, desktop and mobile browser checks, and QA artifact upload all passed.
+- Backend CI also completed successfully on the same code head, including 80 unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration.
+- The latest subsequent branch changes were documentation/progress updates only; no source or migration files changed after the verified code head.
+
+
+### Architecture decision — documents stored on the application server
+
+- Confirmed product requirement: every customer/application document is stored on the Loan application server's own private persistent filesystem; no third-party object-storage service is to be used.
+- Added `docs/PRIVATE_SERVER_DOCUMENT_STORAGE.md` defining storage outside the web root, persistent volume, restrictive permissions, streamed size limits, server-side checksum/file-signature validation, API-mediated downloads, encryption at rest, on-server malware scanning, cleanup, encrypted backups and restore tests.
+- Updated the Stage 6 document contract. The filesystem adapter and operational deployment gates are not yet implemented or verified; document uploads must remain disabled until the persistent volume, scanner, backup and restore evidence are in place.
+
+
+## 2026-12-06 — Private application-server document storage implementation (CI pending)
+
+- Implemented `ServerFilesystemDocumentStorageProvider`: absolute configured root, private `.staging` and `objects` trees outside the web root, server-generated paths, exclusive staging writes, PDF/JPEG/PNG signature validation, atomic hard-link finalization that refuses overwrite, restrictive 0700 directories/0600 staging files/0400 finalized files, and SHA-256 metadata.
+- Added `ClamAvDocumentScanner` invoking a local `clamscan` executable without a shell; clean/infected/unavailable outcomes remain distinct and unavailable blocks review/download.
+- Added customer-authenticated binary PUT and GET endpoints and staff-permission-checked content retrieval. Customer downloads require accepted + clean; staff retrieval requires clean scan. All content routes set no-store/nosniff and safe attachment headers.
+- Added customer portal API methods for same-origin authenticated binary upload and download, plus a live document-request upload view when an authenticated application API adapter is injected. Preview mode remains explicit when no adapter is configured.
+- Added storage unit tests for private mode, path traversal, signature spoofing, immutable object behavior and missing-root fail-closed behavior; added portal upload client test.
+- Added `Dockerfile.api` and `deploy/docker-compose.api.example.yml` with separate persistent document and ClamAV database volumes. Host-level volume encryption, durable backup/restore, virus database freshness and staging/retention schedules remain deployment responsibilities.
+- Configured `DOCUMENT_STORAGE_ROOT` and `DOCUMENT_SCANNER_COMMAND`. No production volume or identity provider has been configured from this repository session. Exact-head backend/portal CI and API image build are pending.
+
+
+### Implementation follow-up — mounted-volume guard, quarantine and operational scheduling
+
+- Added production `DOCUMENT_STORAGE_REQUIRE_MOUNT=true` enforcement: storage refuses a non-mounted path, and `/ready` returns 503 until the configured document root is an exact writable mount point. Docker image and Compose example require the mount and health-check `/ready`.
+- Added a private quarantine namespace for malware-positive documents. Normal object retrieval cannot read quarantined files; quarantine failures are audited. Actual customer/staff content retrieval now rechecks SHA-256 and writes a download audit event.
+- Expiry processing now removes abandoned staging files and audits cleanup failures. Added a host crontab example for ten-minute expiry cleanup and daily ClamAV signature refresh; production must install and adapt it.
+- Added API Docker image build to Stage 1 CI, same-origin portal upload/download tests, storage mount/path/signature/immutability/quarantine tests, authenticated route checks, `.dockerignore`, and local document-storage ignore rules.
+- First exact-head backend run on an earlier revision passed TypeScript build, API image build and startup smoke but found one incorrect expectation in the new immutable-object test (85 tests: 84 passed, 1 failed). Corrected the test to assert that the final hard-link operation rejects overwrite; reruns are in progress. Portal type-check/build and interaction tests passed on that earlier revision; browser checks were still underway.
+
+
+### Additional hardening — scanner readiness and storage capacity
+
+- The production readiness endpoint now requires both an exact writable mounted document volume and a working local ClamAV command/signature database. The Docker health check therefore remains unhealthy if virus definitions cannot be loaded.
+- Added a configurable minimum free-space reserve (`DOCUMENT_STORAGE_MIN_FREE_BYTES`, default 100 MB) checked at readiness and before each binary write; low capacity fails closed with HTTP 507.
+- Added malware-positive quarantine, SHA-256 revalidation on every actual download, audit events for content retrieval and quarantine/cleanup failures, and duplicate upload rejection after immutable finalization.
+- Fixed the portal Docker build regression caused by globally excluding `apps/` in `.dockerignore`: restored the portal source to the default context and added `Dockerfile.api.dockerignore` to exclude it only from the API image context.
+
+
+### CI feedback — Docker context correction and prior full-suite pass
+
+- The API image and backend suite passed on commit `dcb2ec1`: build, API container build, startup/readiness smoke, unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
+- Portal CI passed on the same commit: type-check/build, interaction tests, portal deployment image, Chromium desktop/mobile browser checks and QA artifact upload all succeeded. The first portal image attempt failed because the shared `.dockerignore` excluded `apps/`; fixed by restoring portal source to the shared context and adding `Dockerfile.api.dockerignore` for API-only exclusions.
+- Additional changes after `dcb2ec1` added scanner-aware readiness, minimum free-space checks and more filesystem tests. These changes require a fresh exact-head CI run before verification is upgraded.
+
+
+### Encryption at rest — application-level AES-256-GCM
+
+- All uploaded document bytes are now encrypted by the Loan API before writing to the server filesystem. Each file uses a fresh 96-bit nonce, AES-256-GCM authentication tag and ciphertext envelope; the server-generated storage key is authenticated as additional data to prevent moving encrypted files between customer/document paths.
+- Finalization and every download decrypt and verify the envelope; SHA-256 is calculated over plaintext and rechecked before serving. ClamAV scans a short-lived decrypted copy in the private temporary directory, which is a tmpfs in the supplied Compose example.
+- Production upload/readiness fails closed until a dedicated 32-byte `DOCUMENT_ENCRYPTION_KEY_HEX` is supplied. The key must be stored outside Git and backed up separately; losing it makes files unreadable, and rotation requires a verified bulk re-encryption procedure.
+
+
+### Encryption and scanner hardening follow-up — exact-head verification pending
+
+- Implemented an authenticated AES-256-GCM envelope for every server-stored document. A fresh nonce and authentication tag are stored with ciphertext; the server-generated storage key is authenticated as additional data, preventing encrypted objects from being moved between customer/application paths.
+- Document checksums are calculated over plaintext during finalization and revalidated after authenticated decryption before every download. ClamAV receives a short-lived 0600 plaintext copy in the private temporary directory; the Compose deployment mounts `/tmp` as tmpfs.
+- Added tests for ciphertext-at-rest, wrong-key rejection, cross-path substitution rejection and key-missing fail-closed behavior. The production Compose example now requires `DOCUMENT_ENCRYPTION_KEY_HEX`; key custody and re-encryption requirements are documented.
+- Updated the API image to configure FreshClam to update its database as the non-root `node` user. Exact-head CI for these encryption/scanner changes is still required; the immediately preceding pre-encryption revision passed backend build/API image/unit/static/MySQL CI and portal build/interactions/image/browser checks.
+
+
+### Upload retry behavior
+
+- Made identical byte retries idempotent for an existing staging/finalized submission. A different payload cannot overwrite a staged or immutable document; the API returns a conflict instead. Added a regression test for both paths.
+
+
+### Verification — encrypted server storage increment passed CI
+
+- Backend CI passed on commit `dc80617`: production API image build, API startup/readiness smoke, TypeScript build, 94 unit tests across 15 files, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
+- Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image build, Chromium desktop/mobile browser checks and QA artifact upload all succeeded.
+- Follow-on changes after `dc80617` add ciphertext-tampering coverage, idempotent retry assertions, integrity-failure audit events and a Compose health-check startup allowance. A final exact-head rerun is still required.
+
+
+### Verification — full API and portal checks with Compose validation
+
+- Backend CI passed on commit `586a276`: 95 unit tests across 15 files, TypeScript build, production API image build, `docker compose config --quiet`, startup/readiness smoke, static checks, migrations, seed and MySQL 8.4 integration.
+- Portal CI passed on that same commit: type-check/build, customer portal interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
+- Added a final live document-centre interaction test after that run to cover loading real document requests and uploading a selected file through the authenticated API adapter. A final exact-head portal/backend rerun is pending.
+
+
+### Exact-head verification — server document storage and customer portal passed
+
+- Commit `3e1e887` passed backend CI: 95 tests across 15 files, TypeScript build, production API image, Docker Compose validation, API startup/readiness smoke, static checks, migrations 001–008, seed and MySQL 8.4 integration.
+- Portal CI passed on the same commit: type-check/build, customer portal interaction tests including live document-request upload, deployment image build, Chromium desktop/mobile browser checks and QA artifact upload.
+- The backend and portal checks are green for the current implementation. Production deployment is still gated on supplying the real encryption key, encrypted persistent server volume, ClamAV signature database, backup/restore proof, retention policy and identity-provider configuration.
+
+
+### Restore verification utility
+
+- Added `npm run jobs:verify-document-storage` and its production compiled command. It checks every uploaded encrypted object (including malware quarantine objects) against database MIME type, byte length and SHA-256 metadata, emits aggregate counts without customer identifiers and exits non-zero on missing or corrupted files.
+- Added quarantine-only read access for the maintenance verifier; quarantined documents remain inaccessible through customer/staff download routes.
+
+
+### Verification — restore integrity job included; full CI passed
+
+- Commit `b04a50b` passed backend CI: TypeScript build, API image build, Compose validation, API startup/readiness smoke, 95 unit tests across 15 files, static checks, migrations 001–008, seed and MySQL 8.4 integration.
+- Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
+- The new `verify-document-storage` production job compiled successfully as part of the backend build. It checks active and quarantined encrypted objects against database MIME type, byte length and SHA-256 after restore.
+- A later change updated only `docs/FEATURE_STATUS.md`; no source or deployment files changed after the verified code head.
+
+
+## 2026-12-06 — Stage 7 KYC case-management foundation (CI passed)
+
+### Implemented
+- Added migration 009 for application/customer-scoped KYC verification cases, a database-enforced single-active-case-per-application invariant, append-only case events and constrained provider-attempt evidence metadata.
+- Added a bounded KYC review queue, case detail/history, transactional case opening and controlled staff transitions (pending, in_review, needs_customer, escalated, closed_unverified).
+- Added dedicated verification:review authorization and registered the new /api/v1/admin/verification-cases routes.
+- Added domain/state-machine and API route tests covering permission checks, malformed identifiers, invalid transitions and valid case creation.
+- Documented provider/data boundaries and remaining KYC integration acceptance requirements in docs/KYC_VERIFICATION_CONTRACT.md.
+
+### Safety boundaries
+- No KYC provider is configured or called. No identity, document authenticity, beneficial ownership or legal compliance outcome is represented as verified.
+- The workflow supports only human case management. It does not approve/decline an application, generate a credit score, initiate funding or create a credit obligation.
+- Provider-attempt storage excludes raw identity payloads and constrains production-environment attempts to unavailable until a separately reviewed provider integration exists.
+
+### Verification
+- Exact source head `ee5b472` passed backend CI: TypeScript build, production API image, Compose validation, API startup/readiness smoke, 99 unit tests across 16 files, static checks, migrations 001–009, seed and MySQL 8.4 integration including active-case uniqueness and production-provider-result guard checks.
+- Portal CI passed on the same source head: type-check/build, customer interaction tests, deployment image build, Chromium desktop/mobile checks and QA artifact upload.
+- KYC case-management behavior is verified in the test environment only. Provider integration, customer evidence collection and actual identity verification remain unimplemented.
+
+
+## 2026-12-06 — Manual underwriting review foundation (CI pending)
+
+### Implemented
+- Added migration 010 for application-scoped underwriting cases, append-only case events and immutable recommendation revisions.
+- Added a database-enforced single-active-underwriting-case-per-application invariant.
+- Added dedicated underwriting:review queue/detail/open/transition/recommendation APIs with explicit lifecycle validation.
+- The case author cannot submit their own recommendation; the service enforces independent reviewer separation under a locked transaction.
+- Recommendations are limited to further_human_review, request_information, escalate or no_recommendation. They do not update application status and cannot approve or decline an application.
+- Added route/domain tests and MySQL integration assertions that the schema has no approval recommendation and enforces one active case.
+- Documented the API and remaining acceptance requirements in docs/MANUAL_UNDERWRITING_CONTRACT.md.
+
+### Safety boundaries
+- No credit score, automated risk assessment, credit bureau lookup, affordability decision, loan approval/decline, offer or funding action is implemented.
+- No synthetic or missing customer data is treated as evidence. Recommendations are explicitly nonbinding and require independent human review.
+
+### Verification
+- KYC-only source head ee5b472 passed backend CI (99 tests across 16 files, migrations 001–009, MySQL 8.4 integration) and full portal CI.
+- Manual underwriting source and migration changes are newer than that verified head. Exact-head backend/portal CI for migrations 010 and the underwriting tests is pending.

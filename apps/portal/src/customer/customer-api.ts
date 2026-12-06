@@ -88,11 +88,52 @@ export type CustomerApplication = {
   timeline?: CustomerApplicationEvent[];
 };
 
+export type CustomerApplicationFormField =
+  | { code: string; label: string; required: boolean; type: "text" | "textarea"; maxLength: number }
+  | { code: string; label: string; required: boolean; type: "select"; options: string[] }
+  | { code: string; label: string; required: boolean; type: "boolean" };
+
+export type CustomerApplicationForm = {
+  applicationId: string;
+  form: {
+    code: string;
+    version: number;
+    title: string;
+    description: string;
+    fields: CustomerApplicationFormField[];
+  };
+  responseVersion: number | null;
+  submittedAt: string | null;
+  answers: Record<string, unknown> | null;
+};
+
+export type CustomerDocumentRequest = {
+  id: string;
+  document_code: string;
+  title: string;
+  instructions: string;
+  required: boolean;
+  status: "requested" | "uploaded_pending_scan" | "uploaded" | "accepted" | "rejected" | "waived";
+  due_at: string | null;
+  created_at: string;
+  latest_submission_id?: string | null;
+  latest_revision_number?: number | null;
+  latest_upload_status?: "pending_upload" | "uploaded" | "expired" | null;
+  latest_scan_status?: "pending" | "clean" | "infected" | "unavailable" | null;
+  latest_review_status?: "pending" | "accepted" | "rejected" | null;
+  latest_uploaded_at?: string | null;
+};
+
 export type CustomerApplicationApi = {
   listApplications(): Promise<CustomerApplication[]>;
   getApplication(applicationId: string): Promise<CustomerApplication>;
+  getApplicationForm(applicationId: string): Promise<CustomerApplicationForm>;
+  saveApplicationForm(applicationId: string, answers: Record<string, unknown>): Promise<{ applicationId: string; responseVersion: number; saved: true }>;
+  listApplicationDocuments(applicationId: string): Promise<CustomerDocumentRequest[]>;
   submitApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
   withdrawApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
+  uploadApplicationDocument?(applicationId: string, requestId: string, file: File): Promise<{ submissionId: string; uploadStatus: string; scanStatus: string; requestStatus: string }>;
+  downloadApplicationDocument?(applicationId: string, requestId: string, submissionId: string): Promise<Blob>;
 };
 
 export class CustomerApiError extends Error {
@@ -135,9 +176,31 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
 
+  async function authenticatedToken(): Promise<string> {
+    let token: string | null;
+    try { token = await options.getAccessToken(); } catch {
+      throw new CustomerApiError("Customer session could not be verified", 503);
+    }
+    if (!token || token.trim() !== token || /\s/.test(token)) {
+      throw new CustomerApiError("A signed-in customer session is required", 401);
+    }
+    return token;
+  }
+
+  async function sameOriginUrl(value: string): Promise<string> {
+    let target: URL;
+    try { target = new URL(value, baseUrl + "/"); } catch {
+      throw new CustomerApiError("Customer service returned an invalid document URL", 502);
+    }
+    if (target.origin !== parsedBase.origin || target.username || target.password || target.hash) {
+      throw new CustomerApiError("Customer service returned an unsafe document URL", 502);
+    }
+    return target.toString();
+  }
+
   async function request<T>(
     path: string,
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "PUT",
     body?: unknown,
   ): Promise<T> {
     let token: string | null;
@@ -222,6 +285,87 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
       return request<CustomerApplication>(
         "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId), "GET",
       );
+    },
+    getApplicationForm(applicationId: string) {
+      return request<CustomerApplicationForm>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/form", "GET",
+      );
+    },
+    saveApplicationForm(applicationId: string, answers: Record<string, unknown>) {
+      return request<{ applicationId: string; responseVersion: number; saved: true }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/form", "PUT", { answers },
+      );
+    },
+    listApplicationDocuments(applicationId: string) {
+      return request<CustomerDocumentRequest[]>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/documents", "GET",
+      );
+    },
+    async uploadApplicationDocument(applicationId: string, requestId: string, file: File) {
+      if (!(file instanceof Blob) || file.size < 1 || file.size > 10 * 1024 * 1024) {
+        throw new CustomerApiError("Choose a document between 1 byte and 10 MB", 413);
+      }
+      if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+        throw new CustomerApiError("Only PDF, JPEG and PNG documents are supported", 415);
+      }
+      const grant = await request<{
+        submissionId: string;
+        revisionNumber: number;
+        upload: { url: string; method: "PUT"; headers: Record<string, string>; expiresAt: string };
+      }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) +
+          "/documents/" + encodeURIComponent(requestId) + "/upload-grant",
+        "POST",
+        { fileName: file.name, contentType: file.type, sizeBytes: file.size },
+      );
+      const token = await authenticatedToken();
+      const uploadUrl = await sameOriginUrl(grant.upload.url);
+      let uploadResponse: Response;
+      try {
+        uploadResponse = await fetchImpl(uploadUrl, {
+          method: "PUT",
+          headers: { Authorization: "Bearer " + token, "Content-Type": file.type },
+          body: file,
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+        });
+      } catch {
+        throw new CustomerApiError("Document upload could not reach the Loan server", 503);
+      }
+      if (!uploadResponse.ok) {
+        throw new CustomerApiError("The Loan server could not store this document", uploadResponse.status);
+      }
+      return request<{ submissionId: string; uploadStatus: string; scanStatus: string; requestStatus: string }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) +
+          "/documents/" + encodeURIComponent(requestId) + "/submissions/" +
+          encodeURIComponent(grant.submissionId) + "/complete",
+        "POST",
+      );
+    },
+    async downloadApplicationDocument(applicationId: string, requestId: string, submissionId: string) {
+      const grant = await request<{ url: string; expiresAt: string }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) +
+          "/documents/" + encodeURIComponent(requestId) + "/submissions/" +
+          encodeURIComponent(submissionId) + "/download",
+        "GET",
+      );
+      const token = await authenticatedToken();
+      const downloadUrl = await sameOriginUrl(grant.url);
+      let response: Response;
+      try {
+        response = await fetchImpl(downloadUrl, {
+          method: "GET",
+          headers: { Authorization: "Bearer " + token, Accept: "application/pdf,image/jpeg,image/png" },
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+        });
+      } catch {
+        throw new CustomerApiError("Document download could not reach the Loan server", 503);
+      }
+      if (!response.ok) throw new CustomerApiError("The Loan server could not retrieve this document", response.status);
+      return response.blob();
     },
     submitApplication(applicationId: string) {
       return request<{ id: string; status: CustomerApplicationStatus }>(

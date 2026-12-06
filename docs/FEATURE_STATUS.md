@@ -1,13 +1,13 @@
 # Feature Status and Evidence Register
 
-**As of:** 2026-11-19  
+**As of:** 2026-12-06  
 **Rule:** This is a delivery register, not a feature promise. Change a state only when concrete implementation and test/provider evidence support it. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for definitions and stage gates.
 
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 39
-- `IN PROGRESS`: 21
+- `NOT STARTED`: 32
+- `IN PROGRESS`: 28
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -23,7 +23,7 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 02 | Secure authentication | IN PROGRESS | Separate customer RS256 token validation enforces issuer, audience, customer principal, verified email, subject/session claims, issued-at and a 15-minute maximum token lifetime. Local session records support list/revoke/logout. External provider, JWKS rotation, MFA, recovery, back-channel logout and authenticated portal wiring are not configured. |
 | 03 | Customer profile management | IN PROGRESS | Customer GET/PATCH profile API supports a narrow allow-list and AES-256-GCM encrypted profile persistence. Provider email/verification cannot be changed by profile payloads. No authenticated portal connection, data-subject workflow or key-rotation tooling exists. |
 | 04 | Country-aware onboarding | NOT STARTED | Country/currency reference catalogue is not customer country detection or residence proof. |
-| 05 | Customer dashboard | IN PROGRESS | Expanded responsive customer workspace under `apps/portal/` includes eight customer views, photographic welcome area, synthetic application journey, empty-state My loans account centre, document guidance (uploads disabled), sample-only Notifications inbox, FAQ, planned security/profile guidance and searchable educational finance discovery across 19 planned categories/66 product types. Portal CI run [44564294820](https://github.com/stannmoye/Loan/actions/runs/44564294820) passed TypeScript/Vite build, 10 component tests, and 9 desktop/mobile Playwright checks (one desktop-only mobile-navigation check skipped). Full-page Overview, My loans and Notifications screenshots were inspected at desktop and mobile sizes; automated image-loading and no-overflow assertions passed. The eight-view portal includes a My loans empty account centre and sample-only Notifications inbox. The 19-category/66-type discovery catalogue and all customer content remain synthetic, with no authenticated customer API or authoritative financial projection. |
+| 05 | Customer dashboard | IN PROGRESS | Expanded responsive customer workspace under `apps/portal/` includes eight customer views, photographic welcome area, synthetic application journey, empty-state My loans account centre, document request/upload interface when a trusted API adapter is supplied (sample mode remains disabled), sample-only Notifications inbox, FAQ, planned security/profile guidance and searchable educational finance discovery across 19 planned categories/66 product types. Portal CI run [44564294820](https://github.com/stannmoye/Loan/actions/runs/44564294820) passed TypeScript/Vite build, 10 component tests, and 9 desktop/mobile Playwright checks (one desktop-only mobile-navigation check skipped). Full-page Overview, My loans and Notifications screenshots were inspected at desktop and mobile sizes; automated image-loading and no-overflow assertions passed. The eight-view portal includes a My loans empty account centre and sample-only Notifications inbox. A typed authenticated customer API client now covers application and document operations, but no production identity provider/token callback or authoritative financial projection is configured. The 19-category/66-type discovery catalogue and unrelated customer content remain synthetic. |
 | 06 | Customer notifications | IN PROGRESS | Customer portal has a sample-only Notifications centre with four types, category filters, top-bar bell/sidebar navigation and links into related sections. Portal CI covers filtering/routing and desktop/mobile browser navigation. No real notification event store, delivery provider, preference/consent service or delivery status exists. |
 | 07 | Customer support | IN PROGRESS | Customer portal includes a plain-language FAQ, support guidance and secure-channel safety content. No live ticket, messaging, attachment or support-routing service exists. |
 | 08 | Customer security settings | IN PROGRESS | Backend exposes current-customer session listing, per-account session revocation and local logout with security/audit events. No customer-facing live settings view, MFA enrollment, device trust, sign-in alerts or provider-wide revocation is configured. |
@@ -45,26 +45,26 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 17 | Digital loan applications | NOT STARTED | No application domain identified. |
-| 18 | Dynamic application forms | NOT STARTED | No versioned form builder. |
-| 19 | Application tracking | IN PROGRESS | Customer portal includes a synthetic sample journey and staged timeline with direct navigation. No authoritative application domain, workflow API, event history or authenticated customer tracking exists. |
-| 20 | Configurable workflow stages | NOT STARTED | Product approval workflow is not a general application workflow builder. |
-| 21 | Customer-specific workflows | NOT STARTED | No per-customer workflow instance. |
-| 22 | Document collection and resubmission | NOT STARTED | No secure document lifecycle. |
-| 23 | Application verification and review | NOT STARTED | No application review/verification workspace. |
+| 17 | Digital loan applications | IN PROGRESS | Migration 005 and customer-scoped draft/list/detail/submit/withdraw APIs persist immutable published-product terms. Submission now requires a saved response to the application's pinned form version; creation remains declaration- and corridor-gated. Authenticated portal wiring is not configured. |
+| 18 | Dynamic application forms | IN PROGRESS | Migration 007 adds versioned form definitions, immutable per-application snapshots and append-only encrypted response revisions. Customer APIs read/save the pinned form; staff APIs create drafts and activate versions with separate permissions and maker-checker (author cannot self-publish). Exact-head CI and production key management remain pending. |
+| 19 | Application tracking | IN PROGRESS | Customer-owned application API and append-only event timeline exist; customer reads are scoped to the verified customer. The portal remains unwired without a configured identity provider/token callback. |
+| 20 | Configurable workflow stages | IN PROGRESS | Migration 006 adds versioned definitions, per-application pinned instances and immutable transitions. Staff APIs create draft versions and activate them with separate permissions and maker-checker. The engine enforces the pinned safe transition graph; approval/funding transitions and arbitrary branching remain prohibited. |
+| 21 | Customer-specific workflows | IN PROGRESS | Each application now receives a persisted workflow instance pinned to a definition version; existing applications are backfilled. Transition/runtime database checks remain pending. |
+| 22 | Document collection and resubmission | IN PROGRESS | Implements private persistent server-filesystem storage with AES-256-GCM encrypted file envelopes bound to server-generated storage keys, authenticated API binary upload/download routes, 10 MB PDF/JPEG/PNG limits, file-signature checks, server-side SHA-256 verification on retrieval, non-overwritable finalization, customer/staff authorization, ClamAV scanning integration, malware-positive quarantine, scan-gated review and bounded expiry/staging cleanup. Production readiness now checks that the configured path is an exact writable mount point, retains at least 100 MB free by default, and has an operational ClamAV scanner/database. Uploads/readiness remain unavailable until `DOCUMENT_STORAGE_ROOT`, a mounted writable volume, `DOCUMENT_ENCRYPTION_KEY_HEX` and a working ClamAV database are configured. Production acceptance still requires an encrypted durable volume, current virus database, backup/restore evidence, retention policy and scheduled cleanup. |
+| 23 | Application verification and review | IN PROGRESS | Permission-protected staff queue/detail, controlled stage transitions, reason capture and audit history are added. Identity verification, underwriting and decision controls remain later gates. |
 | 24 | Application decisions and appeals | NOT STARTED | Product approval decisions do not implement customer application decisions/appeals. |
 
 ## D. KYC, credit and risk
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 25 | KYC integration | NOT STARTED | No identity provider adapters/cases. |
+| 25 | KYC integration | IN PROGRESS | Migration 009 adds application/customer-scoped KYC case records, a single-active-case database invariant, append-only staff case history and provider-attempt evidence fields. Dedicated `verification:review` APIs support a bounded queue, case creation and safe human-review transitions. No identity provider is configured or called; no identity is marked verified and production provider outcomes are constrained to unavailable. Provider adapters, sandbox contract tests, customer evidence collection and independent verification remain outstanding. |
 | 26 | Document authenticity checks | NOT STARTED | No document verification capability. |
 | 27 | Credit scoring | NOT STARTED | No credit data/model service. |
 | 28 | Automated risk assessment | NOT STARTED | Product risk-review metadata is not customer assessment. |
 | 29 | Fraud detection | NOT STARTED | No fraud signals/cases/investigation. |
-| 30 | Manual underwriting | NOT STARTED | No underwriting workspace. |
-| 31 | Maker-checker approval | IN PROGRESS | Starter has maker-checker workflow for product publication and a static invariant check; full financial/underwriting sensitive-action separation and DB integration verification remain. |
+| 30 | Manual underwriting | IN PROGRESS | Migration 010 adds application-scoped manual underwriting cases, append-only case history and immutable recommendation revisions. Dedicated `underwriting:review` APIs provide queue, case detail, controlled review transitions and structured human recommendations. The case author cannot record their own recommendation. Recommendations are limited to further human review, request information, escalate or no recommendation; no approval/decline, score or funding action is exposed. Admin UI and exact-head CI for this increment remain pending. |
+| 31 | Maker-checker approval | IN PROGRESS | Product publication retains author/approver separation. Manual underwriting adds an independent reviewer check in the transactional service, immutable recommendation revisions and separate `underwriting:review` permission. No underwriting recommendation directly approves or declines a loan. Full sensitive-action separation, staff UI and database-level reviewer constraints remain pending. |
 | 32 | Customer risk profiles | NOT STARTED | No controlled customer risk profile. |
 
 ## E. Contracts and loan servicing

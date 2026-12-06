@@ -10,7 +10,7 @@ on:
       - ".github/workflows/portal-ci.yml"
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, feat/stage-6-application-workflow]
     paths:
       - "apps/portal/**"
       - ".github/workflows/portal-ci.yml"

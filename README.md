@@ -6,6 +6,12 @@ This repository contains the implementation of a global digital lending platform
 
 The Stage 1 starter has been adopted at the repository root; its original archive remains as `loan-platform-stage1-mysql-ci.zip`. The starter is a Node.js 22+/TypeScript/Fastify API foundation, MySQL 8.4/InnoDB product catalogue and approval workflow, with static checks. It does not constitute a complete lending system. The React/TypeScript portal under `apps/portal/` on `feat/customer-operations-portal-shell` now has eight distinct customer views (overview, finance explorer, sample application journey, My loans account centre, document guidance, Notifications centre, help centre, and security/profile guidance), a searchable educational catalogue covering the planned 19 categories and 66 product types, responsive desktop/mobile navigation, original finance illustrations, component tests, and Playwright browser checks. The synthetic operations case-review workspace remains available. The portal itself still uses local sample data and is not connected to a live customer sign-in flow. Separately, the backend now contains a Stage 2 customer-account API foundation: provider-issued RS256 customer token validation, onboarding/profile/session routes, encrypted customer profile storage, versioned consent records and security/audit events. No external identity provider, customer keys, production privacy/terms documents or authenticated portal session is configured. This does not implement KYC, underwriting, lending decisions, contracts, loan servicing, ledger, balances, payments or production operations. The typed customer API client has passed the frontend build and tests, enforces HTTPS for remote API origins, and remains unwired to screens pending an approved identity-provider integration.
 
+### Stage 6 development increment (draft PR #2)
+
+The current development branch adds a versioned application workflow engine, per-application pinned workflow definitions, staff workflow/form version authoring with maker-checker activation, customer-scoped application tracking, encrypted dynamic form response revisions and staff document-request metadata. It now also includes private persistent server-filesystem document storage, authenticated API upload/download endpoints, PDF/JPEG/PNG signature checks, SHA-256 integrity verification, immutable file finalization, ClamAV scanning integration, a customer document-request upload interface and an API deployment example with persistent volumes. Production deployment still requires an encrypted durable host volume, a current ClamAV database, backup/restore evidence, retention/cleanup scheduling and identity-provider wiring. This work remains under draft review in [PR #2](https://github.com/stannmoye/Loan/pull/2). Do not enable a lending corridor or claim a document is verified unless the live deployment gates pass.
+
+See the [Application Workflow Contract](docs/APPLICATION_WORKFLOW_CONTRACT.md) for endpoint permissions, pinned-version behavior and outstanding acceptance gates. Stage 6 remains IN PROGRESS until secure document storage and end-to-end evidence pass.
+
 Initial checks run against the extracted starter on 2026-11-19:
 
 | Check | Result |
@@ -28,6 +34,8 @@ These results are a baseline only. Static tests do not verify database runtime b
 - [`apps/portal/README.md`](apps/portal/README.md) — first UI preview scope and run instructions.
 - [AI Contributor Presentation Script](docs/AI_CONTRIBUTOR_PRESENTATION_SCRIPT.md) — spoken briefing on the plan, architecture, design and evidence rules.
 - [Feature Status](docs/FEATURE_STATUS.md) — evidence-backed state for all 60 features.
+- [Application Workflow Contract](docs/APPLICATION_WORKFLOW_CONTRACT.md) — Stage 6 form, workflow and document-request API contract.
+- [Private Server Document Storage](docs/PRIVATE_SERVER_DOCUMENT_STORAGE.md) — filesystem, encryption, scanner, persistent-volume deployment and operations.
 - [Progress log](progress.md) — dated work, checks and blockers.
 - `loan-platform-stage1-mysql-ci.zip` — preserved original Stage 1 source archive and provenance.
 

@@ -69,6 +69,12 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
     list: vi.fn(async () => []),
     submit: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'submitted' })),
     withdraw: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'withdrawn' })),
+    listDocuments: vi.fn(async () => []),
+    getForm: vi.fn(async () => ({ applicationId: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', form: { code: 'customer-loan-application', version: 1 }, answers: null })),
+    saveForm: vi.fn(async () => ({ applicationId: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', responseVersion: 1, saved: true })),
+    createDocumentUpload: vi.fn(async () => ({ submissionId: 'b48d7f98-4da7-4550-a1a3-38c32ed5b4e6', revisionNumber: 1, upload: { url: 'https://storage.test/upload', method: 'PUT', headers: {}, expiresAt: new Date(Date.now() + 600000).toISOString() } })),
+    completeDocumentUpload: vi.fn(async () => ({ submissionId: 'b48d7f98-4da7-4550-a1a3-38c32ed5b4e6', uploadStatus: 'uploaded', scanStatus: 'clean', requestStatus: 'uploaded' })),
+    getDocumentDownload: vi.fn(async () => ({ url: 'https://storage.test/download', expiresAt: new Date(Date.now() + 300000).toISOString() })),
   } as unknown as CustomerApplicationRouteService);
   const options: CustomerAccountRouteOptions = {
     tokenConfig: {
@@ -77,6 +83,7 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
       publicKeyPem: 'test-public-key-not-used-by-verifier-stub',
     },
     profileEncryptionKeyHex: '4a'.repeat(32),
+    applicationFormEncryptionKeyHex: '5b'.repeat(32),
     applicationDeclarationVersion: 'declaration-v1',
     consentVersions: {
       privacyNoticeVersion: 'privacy-test-v1',
@@ -312,6 +319,24 @@ describe('customer account API route contracts', () => {
     await app.close();
   });
 
+  it('keeps application creation disabled when the dedicated form encryption key is missing', async () => {
+    const { options } = makeOptions({ applicationFormEncryptionKeyHex: null });
+    const app = await createApp(options);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/customer/me/applications',
+      headers: { authorization: 'Bearer valid-customer-test-token' },
+      payload: {
+        productId: 12, currencyCode: 'NGN', requestedAmount: '125000.50',
+        requestedDurationDays: 180, applicantDeclarationVersion: 'declaration-v1',
+        declarationAccepted: true,
+      },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(options.applicationService?.create).not.toHaveBeenCalled();
+    await app.close();
+  });
+
   it('rejects client-supplied identity, status and stale declaration fields', async () => {
     const { options } = makeOptions();
     const app = await createApp(options);
@@ -343,6 +368,76 @@ describe('customer account API route contracts', () => {
     await app.close();
   });
 
+  it('returns the form version pinned to the authenticated customer application', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/form',
+      headers: { authorization: 'Bearer valid-customer-test-token' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(options.applicationService?.getForm).toHaveBeenCalledWith(
+      customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', '5b'.repeat(32),
+    );
+    await app.close();
+  });
+
+  it('saves form answers without accepting client-controlled customer or status fields', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const headers = { authorization: 'Bearer valid-customer-test-token' };
+    const url = '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/form';
+    const response = await app.inject({
+      method: 'PUT', url, headers,
+      payload: { answers: { loan_purpose: 'Education', employment_status: 'Student' } },
+    });
+    const invalid = await app.inject({
+      method: 'PUT', url, headers,
+      payload: { customerId: 'another-customer', status: 'approved', answers: {} },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(options.applicationService?.saveForm).toHaveBeenCalledWith(
+      customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6',
+      { loan_purpose: 'Education', employment_status: 'Student' }, '5b'.repeat(32),
+    );
+    expect(invalid.statusCode).toBe(400);
+    await app.close();
+  });
+
+  it('validates customer document upload metadata before issuing a private upload grant', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const headers = { authorization: 'Bearer valid-customer-test-token' };
+    const base = '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/documents/b48d7f98-4da7-4550-a1a3-38c32ed5b4e6/upload-grant';
+    const valid = await app.inject({
+      method: 'POST', url: base, headers,
+      payload: { fileName: 'proof-of-address.pdf', contentType: 'application/pdf', sizeBytes: 250000 },
+    });
+    const invalid = await app.inject({
+      method: 'POST', url: base, headers,
+      payload: { fileName: '../private.pdf', contentType: 'application/x-msdownload', sizeBytes: 250000 },
+    });
+    expect(valid.statusCode).toBe(201);
+    expect(invalid.statusCode).toBe(400);
+    expect(options.applicationService?.createDocumentUpload).toHaveBeenCalledTimes(1);
+    await app.close();
+  });
+
+  it('confirms uploads and only asks the API for customer-owned download grants', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const headers = { authorization: 'Bearer valid-customer-test-token' };
+    const base = '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/documents/b48d7f98-4da7-4550-a1a3-38c32ed5b4e6/submissions/c48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const completed = await app.inject({ method: 'POST', url: base + '/complete', headers });
+    const download = await app.inject({ method: 'GET', url: base + '/download', headers });
+    expect(completed.statusCode).toBe(200);
+    expect(download.statusCode).toBe(200);
+    expect(options.applicationService?.completeDocumentUpload).toHaveBeenCalledTimes(1);
+    expect(options.applicationService?.getDocumentDownload).toHaveBeenCalledTimes(1);
+    await app.close();
+  });
+
   it('revokes the current session through logout', async () => {
     const { options, service } = makeOptions();
     const app = await createApp(options);
@@ -356,4 +451,25 @@ describe('customer account API route contracts', () => {
     expect(service.revokeSession).toHaveBeenCalledWith(customerContext, customerContext.currentSessionId);
     await app.close();
   });
+
+
+  it('requires an authenticated customer session for direct server document upload and download', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const submissionId = 'c48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const upload = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/customer/me/document-submissions/' + submissionId + '/content',
+      headers: { 'content-type': 'application/pdf' },
+      payload: Buffer.from('%PDF-1.7\nnot uploaded without a session'),
+    });
+    const download = await app.inject({
+      method: 'GET',
+      url: '/api/v1/customer/me/document-submissions/' + submissionId + '/content',
+    });
+    expect(upload.statusCode).toBe(401);
+    expect(download.statusCode).toBe(401);
+    await app.close();
+  });
+
 });

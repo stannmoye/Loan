@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/stage-6-application-workflow]
 permissions:
   contents: read
 jobs:
@@ -38,6 +38,14 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - name: Build production API image with private document storage support
+        run: docker build --file Dockerfile.api --tag loan-platform-api:ci .
+      - name: Validate private document storage Compose deployment
+        env:
+          DATABASE_URL: mysql://loan_app:ci-password@127.0.0.1:3306/loan_platform
+          CORS_ORIGIN: http://localhost:5173
+          DOCUMENT_ENCRYPTION_KEY_HEX: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose --file deploy/docker-compose.api.example.yml config --quiet
       - name: Verify API starts without administrator JWT settings
         shell: bash
         run: |
@@ -61,6 +69,9 @@ jobs:
           done
           admin_status=$(curl --silent --output /tmp/loan-admin-auth-response.json --write-out '%{http_code}' -H 'Authorization: Bearer startup-smoke-test' -X POST http://127.0.0.1:3101/api/v1/admin/loan-products)
           test "$admin_status" = "503"
+          readiness_status=$(curl --silent --output /tmp/loan-readiness-response.json --write-out '%{http_code}' http://127.0.0.1:3101/ready)
+          test "$readiness_status" = "503"
+          grep -q 'private_document_storage_unavailable' /tmp/loan-readiness-response.json
           grep -q "Administrator authentication is not configured" /tmp/loan-api-startup.log || true
       - run: npm test
       - run: npm run test:static

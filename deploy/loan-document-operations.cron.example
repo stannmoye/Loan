@@ -1,0 +1,5 @@
+# Example host crontab for /opt/loan. Configure encrypted host volumes and secrets first.
+# Expire abandoned customer upload grants and remove their private staging files every ten minutes.
+*/10 * * * * cd /opt/loan && docker compose -f deploy/docker-compose.api.example.yml exec -T loan-api node /app/dist/jobs/expire-document-uploads.js >> /var/log/loan-document-expiry.log 2>&1
+# Refresh ClamAV signatures daily; scanning fails closed if the database is unavailable.
+17 2 * * * cd /opt/loan && docker compose -f deploy/docker-compose.api.example.yml exec -T loan-api freshclam --stdout --quiet >> /var/log/loan-clamav-update.log 2>&1
