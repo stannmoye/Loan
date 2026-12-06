@@ -1,0 +1,16 @@
+import { z } from 'zod';
+
+export const documentUploadRequestSchema = z.object({
+  fileName: z.string().trim().min(1).max(255).regex(/^[^/\\\\\\x00-\\x1f]+$/),
+  contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024),
+  sha256: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
+}).strict();
+
+export const documentReviewSchema = z.object({
+  decision: z.enum(['accepted', 'rejected']),
+  reason: z.string().trim().min(5).max(2000),
+}).strict();
+
+export type DocumentUploadRequestInput = z.infer<typeof documentUploadRequestSchema>;
+export type DocumentReviewInput = z.infer<typeof documentReviewSchema>;
