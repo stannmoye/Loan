@@ -13,6 +13,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in the deployment environment}
       DOCUMENT_STORAGE_ROOT: /var/lib/loan-documents
+      DOCUMENT_ENCRYPTION_KEY_HEX: ${DOCUMENT_ENCRYPTION_KEY_HEX:?Set a dedicated 64-character AES-256-GCM key in the secret environment}
       DOCUMENT_STORAGE_REQUIRE_MOUNT: "true"
       DOCUMENT_STORAGE_MIN_FREE_BYTES: "104857600"
       DOCUMENT_SCANNER_COMMAND: clamscan
