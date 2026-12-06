@@ -66,7 +66,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       let mountInfo: string;
       try { mountInfo = readFileSync('/proc/self/mountinfo', 'utf8'); }
       catch { throw new DocumentStorageUnavailableError(); }
-      if (/[\\s\\\\]/.test(resolved)) throw new DocumentStorageUnavailableError();
+      if (/[\s\\]/.test(resolved)) throw new DocumentStorageUnavailableError();
       const mounted = mountInfo.split('\n').some(line => line.split(' ')[4] === resolved);
       if (!mounted) throw new DocumentStorageUnavailableError();
     }
