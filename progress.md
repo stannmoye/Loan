@@ -876,3 +876,27 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
 - The new `verify-document-storage` production job compiled successfully as part of the backend build. It checks active and quarantined encrypted objects against database MIME type, byte length and SHA-256 after restore.
 - A later change updated only `docs/FEATURE_STATUS.md`; no source or deployment files changed after the verified code head.
+
+
+## 2026-12-06 — Stage 7 verification foundation (CI pending)
+
+### Implemented on `feat/stage-7-verification-risk`
+
+- Added migration `009_application_verification_cases.sql` for application/customer-owned verification cases, provider-result provenance, manual review history and case events.
+- Added database-level composite foreign keys so document-authenticity cases can reference only a document submission belonging to the same application and customer.
+- Added typed verification contracts for identity, document authenticity, income, employment and bank-account checks, plus a deliberately unconfigured provider adapter.
+- Added staff verification queue, case creation/detail, provider-check and human-review endpoints. Provider-check and human-decision actions require separate permissions.
+- Enforced maker-checker in the service: the case creator cannot review their own case. Provider outcomes never finalize a case; non-unavailable results require human review.
+- Provider references are hashed, provider free-text is not persisted, and result summaries are server-authored. Raw identity data and document bytes are not passed through this provider-result contract.
+- Added route/domain tests and extended MySQL integration coverage for owner constraints, document linkage, provider-unavailable provenance and separate reviewer history.
+- Updated feature evidence for features 25 and 26. Credit scoring, automated risk assessment, fraud detection, manual underwriting and risk profiles remain unimplemented.
+
+### Safety boundaries
+
+- No identity or document-authenticity provider is configured. The default adapter returns `unconfigured` / `unavailable`; it cannot report success.
+- No credit, underwriting, application approval, decline, funding, payment or ledger state is changed by verification outcomes.
+- PR #3 is a draft stacked on PR #2 and targets `feat/stage-6-application-workflow`. Neither PR is merged.
+
+### Verification
+
+- Exact-head CI is pending. Required checks: TypeScript build, unit/route tests, migrations 001–009, MySQL 8.4 integration, static checks, portal build and browser QA.
