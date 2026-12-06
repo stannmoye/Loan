@@ -287,6 +287,26 @@ try {
         `customers/${workflowCustomerId}/applications/${applicationId}/documents/${documentId}/${documentSubmissionId}`,
         'a'.repeat(64)],
     );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_document_submissions
+          (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+           original_filename, mime_type, size_bytes)
+         VALUES (?, ?, ?, ?, 2, 'oversized-document-key', 'too-large.pdf', 'application/pdf', 11534336)`,
+        [randomUUID(), documentId, applicationId, workflowCustomerId],
+      ),
+      'an oversized document submission',
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_document_submissions
+          (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+           original_filename, mime_type, size_bytes)
+         VALUES (?, ?, ?, ?, 2, 'unsupported-document-key', 'script.exe', 'application/x-msdownload', 250000)`,
+        [randomUUID(), documentId, applicationId, workflowCustomerId],
+      ),
+      'an unsupported document MIME type',
+    );
     await db.execute(
       "UPDATE application_document_requests SET status = 'uploaded_pending_scan' WHERE id = ?",
       [documentId],
