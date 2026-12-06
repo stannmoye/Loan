@@ -20,6 +20,7 @@ VALUES
        JSON_OBJECT('from', 'draft', 'to', 'submitted'),
        JSON_OBJECT('from', 'draft', 'to', 'withdrawn'),
        JSON_OBJECT('from', 'submitted', 'to', 'under_review'),
+       JSON_OBJECT('from', 'submitted', 'to', 'awaiting_documents'),
        JSON_OBJECT('from', 'submitted', 'to', 'withdrawn'),
        JSON_OBJECT('from', 'under_review', 'to', 'awaiting_documents'),
        JSON_OBJECT('from', 'awaiting_documents', 'to', 'under_review'),
