@@ -10,6 +10,7 @@ import { applicationWorkflowRoutes } from './routes/application-workflows.js';
 import { applicationFormAdminRoutes } from './routes/application-form-admin.js';
 import { applicationWorkflowAdminRoutes } from './routes/application-workflow-admin.js';
 import { applicationVerificationRoutes } from './routes/application-verifications.js';
+import { applicationRiskPolicyRoutes } from './routes/application-risk-policies.js';
 import { isDocumentStorageReady } from './services/document-storage.js';
 
 const app = Fastify({ logger: true, trustProxy: false, bodyLimit: 1_048_576 });
@@ -28,6 +29,7 @@ await app.register(applicationWorkflowRoutes);
 await app.register(applicationFormAdminRoutes);
 await app.register(applicationWorkflowAdminRoutes);
 await app.register(applicationVerificationRoutes);
+await app.register(applicationRiskPolicyRoutes);
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
