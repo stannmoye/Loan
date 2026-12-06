@@ -75,11 +75,18 @@ export async function activateApplicationForm(formId: number, actorId: string) {
     lockAcquired = true;
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, form_code, version_number, created_by, active FROM application_form_definitions WHERE id = ? FOR UPDATE',
+      'SELECT id, form_code, version_number, definition_json, created_by, active FROM application_form_definitions WHERE id = ? FOR UPDATE',
       [formId],
     );
     const form = rows[0];
     if (!form) throw new ApplicationFormAdminError('Application form version not found', 404);
+    const formDefinition = typeof form.definition_json === 'string'
+      ? JSON.parse(form.definition_json) as unknown
+      : form.definition_json;
+    const validDefinition = applicationFormDefinitionSchema.safeParse(formDefinition);
+    if (!validDefinition.success || validDefinition.data.code !== form.form_code || validDefinition.data.version !== Number(form.version_number)) {
+      throw new ApplicationFormAdminError('The stored application form definition is invalid or mismatched', 422);
+    }
     if (String(form.created_by) === actorId) {
       throw new ApplicationFormAdminError('The form author cannot activate their own version; a separate authorized reviewer is required', 403);
     }
