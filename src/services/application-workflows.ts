@@ -15,11 +15,18 @@ export class ApplicationWorkflowError extends Error {
 
 async function getWorkflowInstance(connection: PoolConnection, applicationId: string) {
   const [instances] = await connection.execute<RowDataPacket[]>(
-    'SELECT id, current_stage FROM application_workflow_instances WHERE application_id = ? FOR UPDATE',
+    `SELECT w.id, w.current_stage, d.definition_json
+       FROM application_workflow_instances w
+       JOIN application_workflow_definitions d ON d.id = w.workflow_definition_id
+      WHERE w.application_id = ? FOR UPDATE`,
     [applicationId],
   );
   if (!instances[0]) throw new ApplicationWorkflowError('Application workflow instance is unavailable', 409);
-  return instances[0] as { id: string; current_stage: ApplicationWorkflowStatus };
+  const row = instances[0];
+  const definition = typeof row.definition_json === 'string'
+    ? JSON.parse(row.definition_json) as object
+    : row.definition_json as object;
+  return { id: String(row.id), current_stage: String(row.current_stage) as ApplicationWorkflowStatus, definition };
 }
 
 async function recordTransition(
@@ -110,7 +117,7 @@ export async function transitionApplication(
     );
     if (!applications[0]) throw new ApplicationWorkflowError('Application not found', 404);
     const from = String(applications[0].status) as ApplicationWorkflowStatus;
-    const invalid = validateApplicationWorkflowTransition(from, toStatus, reason);
+    const invalid = validateApplicationWorkflowTransition(from, toStatus, reason, instance.definition);
     if (invalid) throw new ApplicationWorkflowError(invalid, 422);
     const instance = await getWorkflowInstance(connection, applicationId);
     if (instance.current_stage !== from) throw new ApplicationWorkflowError('Workflow and application status are inconsistent; manual reconciliation is required');
@@ -146,6 +153,8 @@ export async function requestApplicationDocuments(
     }
     const instance = await getWorkflowInstance(connection, applicationId);
     if (instance.current_stage !== from) throw new ApplicationWorkflowError('Workflow and application status are inconsistent');
+    const transitionError = validateApplicationWorkflowTransition(from, 'awaiting_documents', input.reason, instance.definition);
+    if (transitionError) throw new ApplicationWorkflowError(transitionError, 422);
     const created: string[] = [];
     for (const document of input.documents) {
       const id = randomUUID();
