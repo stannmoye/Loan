@@ -876,3 +876,21 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
 - The new `verify-document-storage` production job compiled successfully as part of the backend build. It checks active and quarantined encrypted objects against database MIME type, byte length and SHA-256 after restore.
 - A later change updated only `docs/FEATURE_STATUS.md`; no source or deployment files changed after the verified code head.
+
+
+## 2026-12-06 — Stage 7 KYC case-management foundation (CI pending)
+
+### Implemented
+- Added migration 009 for application/customer-scoped KYC verification cases, a database-enforced single-active-case-per-application invariant, append-only case events and constrained provider-attempt evidence metadata.
+- Added a bounded KYC review queue, case detail/history, transactional case opening and controlled staff transitions (pending, in_review, needs_customer, escalated, closed_unverified).
+- Added dedicated verification:review authorization and registered the new /api/v1/admin/verification-cases routes.
+- Added domain/state-machine and API route tests covering permission checks, malformed identifiers, invalid transitions and valid case creation.
+- Documented provider/data boundaries and remaining KYC integration acceptance requirements in docs/KYC_VERIFICATION_CONTRACT.md.
+
+### Safety boundaries
+- No KYC provider is configured or called. No identity, document authenticity, beneficial ownership or legal compliance outcome is represented as verified.
+- The workflow supports only human case management. It does not approve/decline an application, generate a credit score, initiate funding or create a credit obligation.
+- Provider-attempt storage excludes raw identity payloads and constrains production-environment attempts to unavailable until a separately reviewed provider integration exists.
+
+### Verification
+- Exact-head backend and portal CI have not yet been rerun for this Stage 7 increment. Migration 009, TypeScript build, route/state tests, static checks and MySQL integration must pass before the KYC case-management slice is called verified.
