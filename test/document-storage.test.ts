@@ -133,4 +133,15 @@ describe('server filesystem document storage', () => {
     })).rejects.toMatchObject({ statusCode: 503 });
   });
 
+
+
+  it('fails authentication when the encrypted object is read with the wrong AES key', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const writer = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
+    const reader = new ServerFilesystemDocumentStorageProvider(root, false, 0, 'cd'.repeat(32));
+    await writer.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await writer.finalizeUploadedObject(storageKey);
+    await expect(reader.readStoredObject(storageKey)).resolves.toBeNull();
+  });
+
 });
