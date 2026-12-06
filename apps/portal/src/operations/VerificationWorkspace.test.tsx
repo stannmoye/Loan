@@ -59,7 +59,7 @@ describe("VerificationWorkspace", () => {
       decision: "needs_more_information",
       reason: "Please provide a current identity document before this review can be completed.",
     }));
-    expect(await screen.findByText(/does not approve or decline the loan/i)).toBeInTheDocument();
+    expect(screen.getByText(/positive verification is not a loan approval/i)).toBeInTheDocument();
   });
 
   it("opens the advisory policy workspace without using fabricated policy versions", async () => {
