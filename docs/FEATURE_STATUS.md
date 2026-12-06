@@ -6,8 +6,8 @@
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 33
-- `IN PROGRESS`: 27
+- `NOT STARTED`: 32
+- `IN PROGRESS`: 28
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -58,7 +58,7 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 25 | KYC integration | NOT STARTED | No identity provider adapters/cases. |
+| 25 | KYC integration | IN PROGRESS | Migration 009 adds application/customer-scoped KYC case records, a single-active-case database invariant, append-only staff case history and provider-attempt evidence fields. Dedicated `verification:review` APIs support a bounded queue, case creation and safe human-review transitions. No identity provider is configured or called; no identity is marked verified and production provider outcomes are constrained to unavailable. Provider adapters, sandbox contract tests, customer evidence collection and independent verification remain outstanding. |
 | 26 | Document authenticity checks | NOT STARTED | No document verification capability. |
 | 27 | Credit scoring | NOT STARTED | No credit data/model service. |
 | 28 | Automated risk assessment | NOT STARTED | Product risk-review metadata is not customer assessment. |
