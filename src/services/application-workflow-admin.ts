@@ -74,11 +74,19 @@ export async function activateApplicationWorkflow(workflowId: number, actorId: s
     lockAcquired = true;
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      "SELECT id, workflow_code, version_number, created_by FROM application_workflow_definitions WHERE id = ? FOR UPDATE",
+      "SELECT id, workflow_code, version_number, definition_json, created_by FROM application_workflow_definitions WHERE id = ? FOR UPDATE",
       [workflowId],
     );
     const workflow = rows[0];
     if (!workflow) throw new ApplicationWorkflowAdminError('Workflow version not found', 404);
+    const rawDefinition = typeof workflow.definition_json === 'string'
+      ? JSON.parse(workflow.definition_json) as object
+      : workflow.definition_json as object;
+    const validDefinition = applicationWorkflowDefinitionSchema.safeParse({
+      ...rawDefinition,
+      code: workflow.workflow_code,
+    });
+    if (!validDefinition.success) throw new ApplicationWorkflowAdminError('The stored workflow definition is invalid', 422);
     if (String(workflow.created_by) === actorId) {
       throw new ApplicationWorkflowAdminError('The workflow author cannot activate their own version; a separate authorized reviewer is required', 403);
     }
