@@ -13,7 +13,7 @@ export class ApplicationFormAdminError extends Error {
 
 export async function listApplicationFormVersions(formCode?: string) {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT id, form_code, version_number, active, created_by, created_at
+    `SELECT id, form_code, version_number, definition_json, active, created_by, created_at
        FROM application_form_definitions
       WHERE (? IS NULL OR form_code = ?)
       ORDER BY form_code, version_number DESC`,
