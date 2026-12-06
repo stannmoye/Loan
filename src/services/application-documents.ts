@@ -60,10 +60,10 @@ export async function createCustomerDocumentUploadGrant(
   await pool.execute(
     `INSERT INTO application_document_submissions
       (id, document_request_id, application_id, customer_id, revision_number, storage_key,
-       original_filename, mime_type, size_bytes, sha256, upload_status, scan_status, review_status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_upload', 'pending', 'pending')`,
+       original_filename, mime_type, size_bytes, sha256, upload_status, scan_status, review_status, upload_expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_upload', 'pending', 'pending', ?)`,
     [submissionId, requestId, applicationId, context.customerId, revisionNumber, storageKey,
-      safeFileName(input.fileName), input.contentType, input.sizeBytes, input.sha256?.toLowerCase() ?? null],
+      safeFileName(input.fileName), input.contentType, input.sizeBytes, input.sha256?.toLowerCase() ?? null, new Date(grant.expiresAt)],
   );
   return { submissionId, revisionNumber, upload: grant };
 }
@@ -77,7 +77,7 @@ export async function completeCustomerDocumentUpload(
   scanner: DocumentScanner = documentScanner,
 ) {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT id, storage_key, mime_type, size_bytes, sha256, upload_status
+    `SELECT id, storage_key, mime_type, size_bytes, sha256, upload_status, upload_expires_at
        FROM application_document_submissions
       WHERE id = ? AND document_request_id = ? AND application_id = ? AND customer_id = ? LIMIT 1`,
     [submissionId, requestId, applicationId, context.customerId],
@@ -85,8 +85,15 @@ export async function completeCustomerDocumentUpload(
   const submission = rows[0];
   if (!submission) throw new ApplicationDocumentError('Document submission not found', 404);
   if (submission.upload_status !== 'pending_upload') throw new ApplicationDocumentError('This upload is no longer pending', 409);
+  if (submission.upload_expires_at && new Date(submission.upload_expires_at).getTime() <= Date.now()) {
+    await pool.execute("UPDATE application_document_submissions SET upload_status = 'expired' WHERE id = ? AND upload_status = 'pending_upload'", [submissionId]);
+    throw new ApplicationDocumentError('The upload grant has expired; request a new upload link', 410);
+  }
   const object = await storage.verifyUploadedObject(String(submission.storage_key));
   if (!object) throw new ApplicationDocumentError('The uploaded object could not be found', 422);
+  if (!/^[a-fA-F0-9]{64}$/.test(object.sha256 ?? '')) {
+    throw new ApplicationDocumentError('Storage provider did not return a verifiable SHA-256 checksum', 422);
+  }
   if (object.contentType !== submission.mime_type || object.sizeBytes !== Number(submission.size_bytes)) {
     throw new ApplicationDocumentError('Uploaded file metadata does not match the authorized upload', 422);
   }
