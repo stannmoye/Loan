@@ -117,9 +117,9 @@ export async function transitionApplication(
     );
     if (!applications[0]) throw new ApplicationWorkflowError('Application not found', 404);
     const from = String(applications[0].status) as ApplicationWorkflowStatus;
+    const instance = await getWorkflowInstance(connection, applicationId);
     const invalid = validateApplicationWorkflowTransition(from, toStatus, reason, instance.definition);
     if (invalid) throw new ApplicationWorkflowError(invalid, 422);
-    const instance = await getWorkflowInstance(connection, applicationId);
     if (instance.current_stage !== from) throw new ApplicationWorkflowError('Workflow and application status are inconsistent; manual reconciliation is required');
     await connection.execute('UPDATE customer_loan_applications SET status = ? WHERE id = ? AND status = ?', [toStatus, applicationId, from]);
     await recordTransition(connection, applicationId, instance.id, actorId, from, toStatus, reason.trim());
