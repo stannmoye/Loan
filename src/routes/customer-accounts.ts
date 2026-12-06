@@ -8,7 +8,7 @@ import { env } from '../config/env.js';
 import { applicationIdSchema, createCustomerLoanApplicationSchema } from '../domain/customer-loan-application.js';
 import {
   createCustomerApplication, getCustomerApplication, listCustomerApplications,
-  submitCustomerApplication, withdrawCustomerApplication,
+  submitCustomerApplication, withdrawCustomerApplication, listCustomerDocumentRequests,
 } from '../services/customer-loan-applications.js';
 import {
   CustomerAuthError,
@@ -44,6 +44,7 @@ export type CustomerApplicationRouteService = {
   list: typeof listCustomerApplications;
   submit: typeof submitCustomerApplication;
   withdraw: typeof withdrawCustomerApplication;
+  listDocuments: typeof listCustomerDocumentRequests;
 };
 
 export type CustomerAccountRouteOptions = {
@@ -91,6 +92,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
   const applicationService: CustomerApplicationRouteService = options.applicationService ?? {
     create: createCustomerApplication, get: getCustomerApplication, list: listCustomerApplications,
     submit: submitCustomerApplication, withdraw: withdrawCustomerApplication,
+    listDocuments: listCustomerDocumentRequests,
   };
   const service: CustomerAccountService = options.service ?? {
     onboard: onboardCustomer,
@@ -208,6 +210,14 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const parsed = applicationIdSchema.safeParse(request.params.applicationId);
       if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
       return { data: await applicationService.get(context, parsed.data) };
+    });
+
+    app.get<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/documents', async (request, reply) => {
+      const identity = await requireIdentity(request);
+      const context = await requireContext(identity);
+      const parsed = applicationIdSchema.safeParse(request.params.applicationId);
+      if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
+      return { data: await applicationService.listDocuments(context.customerId, parsed.data) };
     });
 
     app.post<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/submit', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
