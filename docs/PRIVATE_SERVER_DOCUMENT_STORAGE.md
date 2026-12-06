@@ -16,8 +16,8 @@ All customer and application documents are stored on the Loan application server
 ## Upload and download
 
 - Browser uploads travel to the authenticated Loan API over HTTPS; the API validates customer ownership and the pending document request before accepting bytes.
-- Enforce the 10 MB limit while streaming, not only from a client-declared size. Allow only PDF, JPEG and PNG and verify file signatures; do not trust the browser MIME type.
-- Calculate SHA-256 on the server while receiving the bytes. Compare a supplied checksum when present.
+- Enforce a 10 MB HTTP body limit at the API route and independently compare actual received bytes with the authorized size. Allow only PDF, JPEG and PNG and verify file signatures; do not trust the browser MIME type. The current API parser buffers at most one 10 MB document per request; a future streaming implementation should replace this bounded buffer if upload concurrency or file-size limits increase.
+- Calculate SHA-256 from the stored server-side bytes during finalization and compare any supplied checksum before marking the upload complete.
 - Write to a uniquely named staging file using exclusive creation. Finalize atomically into a server-generated immutable object key only after upload validation.
 - Downloads pass through the API after customer/staff authorization and scan/review checks. Never return a filesystem path or public static URL.
 - Responses use `Cache-Control: no-store`, safe content disposition and `X-Content-Type-Options: nosniff`.
@@ -25,7 +25,7 @@ All customer and application documents are stored on the Loan application server
 ## Encryption, scanning and operations
 
 - The mounted volume must use encryption at rest. The API-to-client connection must use TLS.
-- An on-server malware scanner must report clean/infected/unavailable. Unavailable is not clean and blocks acceptance/download.
+- The server integration invokes a local ClamAV command (`DOCUMENT_SCANNER_COMMAND`, default `clamscan`). It reports clean/infected/unavailable. Unavailable is not clean and blocks acceptance/download; install ClamAV and keep its virus database current on the same host.
 - Schedule `npm run jobs:expire-document-uploads` and staging-file cleanup. Apply a documented retention policy to finalized documents and their audit metadata.
 - Back up the private volume using encrypted backups with restricted access. Test restore and ensure restored files match stored SHA-256 checksums.
 - Monitor free space, inode exhaustion, write failures, backup age, restore tests and scan backlog. Fail closed when capacity or storage health is unsafe.
@@ -33,4 +33,4 @@ All customer and application documents are stored on the Loan application server
 
 ## Deployment gate
 
-Document upload remains disabled until the deployment proves that the configured path is a persistent mounted volume, API-only access is enforced, TLS is enabled, malware scanning is operational, backups are encrypted and a restore test succeeds. A local directory inside an ephemeral container is not acceptable production storage.
+The filesystem adapter and authenticated API endpoints are implemented. Upload-grant creation returns 503 until `DOCUMENT_STORAGE_ROOT` is set to an absolute path. Document review/download remains blocked unless ClamAV reports a clean scan. Production collection must remain disabled until the configured path is a persistent encrypted mounted volume, API-only access is enforced, TLS is enabled, the scanner database is current, backups are encrypted and a restore test succeeds. A local directory inside an ephemeral container is not acceptable production storage.
