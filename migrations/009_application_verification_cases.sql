@@ -1,3 +1,6 @@
+ALTER TABLE application_document_submissions
+  ADD UNIQUE KEY uq_application_document_submission_owner (id, application_id, customer_id);
+
 CREATE TABLE IF NOT EXISTS application_verification_cases (
   id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   application_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -18,6 +21,9 @@ CREATE TABLE IF NOT EXISTS application_verification_cases (
   CONSTRAINT fk_verification_case_application_owner
     FOREIGN KEY (application_id, customer_id)
     REFERENCES customer_loan_applications(id, customer_id) ON DELETE RESTRICT,
+  CONSTRAINT fk_verification_case_document_owner
+    FOREIGN KEY (document_submission_id, application_id, customer_id)
+    REFERENCES application_document_submissions(id, application_id, customer_id) ON DELETE RESTRICT,
   CONSTRAINT chk_verification_case_document
     CHECK (verification_type <> 'document_authenticity' OR document_submission_id IS NOT NULL),
   INDEX idx_verification_case_queue (status, verification_type, created_at),
