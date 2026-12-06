@@ -116,7 +116,7 @@ export async function runApplicationVerificationProviderCheck(
     if (!locked[0] || ['manual_verified', 'manual_rejected', 'closed'].includes(String(locked[0].status))) throw new ApplicationVerificationError('Verification case changed while the provider check was running');
     await connection.execute(
       'INSERT INTO application_verification_provider_results (id, verification_case_id, provider_code, provider_environment, provider_reference, outcome, result_code, result_summary, result_digest, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [resultId, caseId, result.providerCode, result.environment, result.providerReference ?? null, result.outcome, result.resultCode, result.summary, result.resultDigest ?? null, result.receivedAt ? new Date(result.receivedAt) : null],
+      [resultId, caseId, result.providerCode, result.environment, result.providerReference ? createHash('sha256').update(result.providerReference).digest('hex') : null, result.outcome, result.resultCode, safeSummary, result.resultDigest ?? null, result.receivedAt ? new Date(result.receivedAt) : null],
     );
     await connection.execute("UPDATE application_verification_cases SET status = ?, source = 'provider' WHERE id = ?", [nextStatus, caseId]);
     await connection.execute(
