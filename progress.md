@@ -900,3 +900,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 ### Verification
 
 - Exact-head CI is pending. Required checks: TypeScript build, unit/route tests, migrations 001–009, MySQL 8.4 integration, static checks, portal build and browser QA.
+
+
+### Stage 7 verification foundation — exact-head CI passed
+
+- Exact feature-head commit `f92852e` passed backend CI: TypeScript build, production API image build, private-storage Compose validation, API startup/auth/readiness smoke, 105 unit tests across 17 files, static checks, migrations 001–009, database seed and MySQL 8.4 integration.
+- MySQL integration specifically passed the new verification case/application/customer ownership, linked-document ownership, provider-unavailable result provenance and independent reviewer history checks.
+- No provider integration is configured. Provider checks are deliberately unavailable by default, and all positive provider outcomes remain subject to human review.
+- Portal source was unchanged in this Stage 7 increment; the Stage 6 portal CI evidence remains tied to its previously verified source head.
+- The branch workflow filter was extended to run CI for stacked stage branches. PR #3 remains draft and targets the unmerged Stage 6 feature branch; no PR was merged.
