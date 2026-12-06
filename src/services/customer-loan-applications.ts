@@ -172,7 +172,12 @@ export async function getCustomerApplication(context: CustomerContext, applicati
     `SELECT event_type, from_status, to_status, created_at
        FROM customer_loan_application_events WHERE application_id = ? AND customer_id = ?
       ORDER BY created_at ASC, id ASC`, [applicationId, context.customerId]);
+  const [documents] = await pool.execute<RowDataPacket[]>(
+    `SELECT id, document_type, title, instructions, status, requested_at, reviewed_at, review_reason
+       FROM customer_application_document_requests
+      WHERE application_id = ? AND customer_id = ? ORDER BY created_at ASC, id ASC`,
+    [applicationId, context.customerId]);
   const row = rows[0];
   return { ...row, product_terms_snapshot: typeof row.product_terms_snapshot === 'string'
-    ? JSON.parse(row.product_terms_snapshot) : row.product_terms_snapshot, timeline: events };
+    ? JSON.parse(row.product_terms_snapshot) : row.product_terms_snapshot, timeline: events, documents };
 }
