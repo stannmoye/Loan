@@ -161,6 +161,8 @@ export async function completeCustomerDocumentUpload(
 }
 
 export async function reviewApplicationDocumentSubmission(
+  applicationId: string,
+  requestId: string,
   submissionId: string,
   actorId: string,
   input: DocumentReviewInput,
