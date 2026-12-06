@@ -772,3 +772,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 ### Portal verification update
 
 - On the exact backend-verified head, portal type-check/build, customer interaction tests and the Blitz deployment image build have all passed. Chromium installation completed/in progress and desktop/mobile browser checks are the remaining portal gate.
+
+
+### Exact-head verification — portal browser checks passed
+
+- Portal CI completed successfully on commit fb03a41: type-check/build, customer interaction tests, deployment image build, Chromium installation, desktop and mobile browser checks, and QA artifact upload all passed.
+- Backend CI also completed successfully on the same code head, including 80 unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration.
+- The latest subsequent branch changes were documentation/progress updates only; no source or migration files changed after the verified code head.
