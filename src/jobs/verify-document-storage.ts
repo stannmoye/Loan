@@ -14,10 +14,10 @@ type StoredDocumentRow = RowDataPacket & {
 
 try {
   const [rows] = await pool.execute<StoredDocumentRow[]>(
-    \`SELECT id, storage_key, sha256, mime_type, size_bytes, scan_status
+    `SELECT id, storage_key, sha256, mime_type, size_bytes, scan_status
        FROM application_document_submissions
       WHERE upload_status = 'uploaded'
-      ORDER BY created_at, id\`,
+      ORDER BY created_at, id`,
   );
   let verifiedCount = 0;
   let missingCount = 0;
