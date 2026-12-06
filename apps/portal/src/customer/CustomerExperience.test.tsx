@@ -122,7 +122,7 @@ describe("CustomerExperience", () => {
     expect(screen.getByText(/customer application submitted/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Information requested" })).toBeInTheDocument();
     expect(screen.getByText("Recent proof of address")).toBeInTheDocument();
-    expect(screen.getByText(/secure file upload and resubmission are not enabled yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/secure uploads are unavailable/i)).toBeInTheDocument();
     expect(api.listApplications).toHaveBeenCalledTimes(1);
     expect(api.getApplication).toHaveBeenCalledWith(record.id);
     expect(screen.queryByText(/illustrative preview/i)).not.toBeInTheDocument();
