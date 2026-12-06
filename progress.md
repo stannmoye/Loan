@@ -848,3 +848,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Backend CI passed on commit `dc80617`: production API image build, API startup/readiness smoke, TypeScript build, 94 unit tests across 15 files, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
 - Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image build, Chromium desktop/mobile browser checks and QA artifact upload all succeeded.
 - Follow-on changes after `dc80617` add ciphertext-tampering coverage, idempotent retry assertions, integrity-failure audit events and a Compose health-check startup allowance. A final exact-head rerun is still required.
+
+
+### Verification — full API and portal checks with Compose validation
+
+- Backend CI passed on commit `586a276`: 95 unit tests across 15 files, TypeScript build, production API image build, `docker compose config --quiet`, startup/readiness smoke, static checks, migrations, seed and MySQL 8.4 integration.
+- Portal CI passed on that same commit: type-check/build, customer portal interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
+- Added a final live document-centre interaction test after that run to cover loading real document requests and uploading a selected file through the authenticated API adapter. A final exact-head portal/backend rerun is pending.
