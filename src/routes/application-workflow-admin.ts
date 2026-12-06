@@ -27,7 +27,7 @@ export function buildApplicationWorkflowAdminRoutes(options: ApplicationWorkflow
   const authorize = options.authorize ?? requirePermission;
 
   return async function applicationWorkflowAdminRoutes(app: FastifyInstance) {
-    app.get('/api/v1/admin/application-workflows', async (request, reply) => {
+    app.get('/api/v1/admin/application-workflows', async (request) => {
       await authorize(request, 'application_workflows:write');
       return { data: await service.list() };
     });
