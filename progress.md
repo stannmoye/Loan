@@ -786,3 +786,14 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Confirmed product requirement: every customer/application document is stored on the Loan application server's own private persistent filesystem; no third-party object-storage service is to be used.
 - Added `docs/PRIVATE_SERVER_DOCUMENT_STORAGE.md` defining storage outside the web root, persistent volume, restrictive permissions, streamed size limits, server-side checksum/file-signature validation, API-mediated downloads, encryption at rest, on-server malware scanning, cleanup, encrypted backups and restore tests.
 - Updated the Stage 6 document contract. The filesystem adapter and operational deployment gates are not yet implemented or verified; document uploads must remain disabled until the persistent volume, scanner, backup and restore evidence are in place.
+
+
+## 2026-12-06 — Private application-server document storage implementation (CI pending)
+
+- Implemented `ServerFilesystemDocumentStorageProvider`: absolute configured root, private `.staging` and `objects` trees outside the web root, server-generated paths, exclusive staging writes, PDF/JPEG/PNG signature validation, atomic hard-link finalization that refuses overwrite, restrictive 0700 directories/0600 staging files/0400 finalized files, and SHA-256 metadata.
+- Added `ClamAvDocumentScanner` invoking a local `clamscan` executable without a shell; clean/infected/unavailable outcomes remain distinct and unavailable blocks review/download.
+- Added customer-authenticated binary PUT and GET endpoints and staff-permission-checked content retrieval. Customer downloads require accepted + clean; staff retrieval requires clean scan. All content routes set no-store/nosniff and safe attachment headers.
+- Added customer portal API methods for same-origin authenticated binary upload and download, plus a live document-request upload view when an authenticated application API adapter is injected. Preview mode remains explicit when no adapter is configured.
+- Added storage unit tests for private mode, path traversal, signature spoofing, immutable object behavior and missing-root fail-closed behavior; added portal upload client test.
+- Added `Dockerfile.api` and `deploy/docker-compose.api.example.yml` with separate persistent document and ClamAV database volumes. Host-level volume encryption, durable backup/restore, virus database freshness and staging/retention schedules remain deployment responsibilities.
+- Configured `DOCUMENT_STORAGE_ROOT` and `DOCUMENT_SCANNER_COMMAND`. No production volume or identity provider has been configured from this repository session. Exact-head backend/portal CI and API image build are pending.
