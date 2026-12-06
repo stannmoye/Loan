@@ -79,6 +79,11 @@ export async function createCustomerDocumentUploadGrant(
      VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
     [requestId, `customer:${context.customerId}`],
   );
+  await pool.execute(
+    `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+     VALUES (?, 'customer.document.upload_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?, 'revision', ?))`,
+    [`customer:${context.customerId}`, submissionId, applicationId, requestId, revisionNumber],
+  );
   return { submissionId, revisionNumber, upload: grant };
 }
 
@@ -155,6 +160,11 @@ export async function completeCustomerDocumentUpload(
         (document_request_id, actor_type, actor_id, event_type, reason)
        VALUES (?, 'customer', ?, ?, ?)`,
       [requestId, `customer:${context.customerId}`, eventType, 'Customer completed document upload'],
+    );
+    await connection.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES (?, 'customer.document.upload_completed', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?, 'scanStatus', ?))`,
+      [`customer:${context.customerId}`, submissionId, applicationId, requestId, scanStatus],
     );
     await connection.commit();
     return { submissionId, uploadStatus, scanStatus, requestStatus };
