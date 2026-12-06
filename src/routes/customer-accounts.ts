@@ -56,6 +56,7 @@ export type CustomerAccountRouteOptions = {
   profileEncryptionKeyHex: string | null;
   consentVersions: CustomerConsentVersions | null;
   applicationDeclarationVersion: string | null;
+  applicationFormEncryptionKeyHex: string | null;
   verifyToken?: typeof verifyCustomerAccessToken;
   service?: CustomerAccountService;
   applicationService?: CustomerApplicationRouteService;
@@ -81,6 +82,7 @@ function configuredOptions(): CustomerAccountRouteOptions {
       publicKeyPem: env.CUSTOMER_JWT_PUBLIC_KEY_PEM!,
     } : null,
     profileEncryptionKeyHex: env.CUSTOMER_PROFILE_ENCRYPTION_KEY_HEX ?? null,
+    applicationFormEncryptionKeyHex: env.CUSTOMER_APPLICATION_FORM_ENCRYPTION_KEY_HEX ?? null,
     applicationDeclarationVersion: env.CUSTOMER_APPLICATION_DECLARATION_VERSION ?? null,
     consentVersions: env.CUSTOMER_PRIVACY_NOTICE_VERSION && env.CUSTOMER_TERMS_OF_SERVICE_VERSION
       ? {
@@ -121,6 +123,13 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       throw new CustomerAccountError('Customer profile encryption is not configured', 503);
     }
     return options.profileEncryptionKeyHex;
+  }
+
+  function requireApplicationFormEncryptionKey(): string {
+    if (!options.applicationFormEncryptionKeyHex) {
+      throw new CustomerAccountError('Application form encryption is not configured', 503);
+    }
+    return options.applicationFormEncryptionKeyHex;
   }
 
   async function requireContext(identity: CustomerIdentity): Promise<CustomerContext> {
@@ -230,7 +239,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const context = await requireContext(identity);
       const parsed = applicationIdSchema.safeParse(request.params.applicationId);
       if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
-      return { data: await applicationService.getForm(context, parsed.data, requireProfileEncryptionKey()) };
+      return { data: await applicationService.getForm(context, parsed.data, requireApplicationFormEncryptionKey()) };
     });
 
     app.put<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/form', async (request, reply) => {
@@ -240,7 +249,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
       const body = z.object({ answers: z.record(z.string(), z.unknown()) }).strict().safeParse(request.body);
       if (!body.success) return reply.code(400).send({ error: 'Invalid application form answers', details: body.error.flatten() });
-      return { data: await applicationService.saveForm(context, parsed.data, body.data.answers, requireProfileEncryptionKey()) };
+      return { data: await applicationService.saveForm(context, parsed.data, body.data.answers, requireApplicationFormEncryptionKey()) };
     });
 
     app.post<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/submit', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
