@@ -200,6 +200,70 @@ describe("customer API client", () => {
     await expect(api.getMe()).rejects.toMatchObject({ statusCode: 502 });
   });
 
+  it("reads the pinned application form, saves answers with PUT and lists owned document requests", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const form = {
+      applicationId: "application/123",
+      form: {
+        code: "customer-loan-application",
+        version: 2,
+        title: "Loan application details",
+        description: "Provide the information requested.",
+        fields: [
+          { code: "loan_purpose", label: "Loan purpose", type: "select", required: true, options: ["Education", "Business"] },
+        ],
+      },
+      responseVersion: 1,
+      submittedAt: "2026-12-06T10:00:00.000Z",
+      answers: { loan_purpose: "Education" },
+    };
+    const documents = [{
+      id: "document-request-1",
+      document_code: "proof_of_address",
+      title: "Proof of address",
+      instructions: "Provide an accepted recent address document",
+      required: true,
+      status: "requested",
+      due_at: null,
+      created_at: "2026-12-06T10:00:00.000Z",
+    }];
+    const payloads: unknown[] = [
+      form,
+      { applicationId: "application/123", responseVersion: 2, saved: true },
+      documents,
+    ];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      return response(200, { data: payloads.shift() });
+    };
+    const getAccessToken = vi.fn(async () => "fresh-customer-token");
+    const api = createCustomerApiClient({
+      baseUrl: "https://api.example.test",
+      getAccessToken,
+      fetchImpl,
+    });
+
+    await expect(api.getApplicationForm("application/123")).resolves.toEqual(form);
+    await expect(api.saveApplicationForm("application/123", { loan_purpose: "Education" })).resolves.toMatchObject({ responseVersion: 2 });
+    await expect(api.listApplicationDocuments("application/123")).resolves.toEqual(documents);
+
+    expect(requests.map((request) => request.input)).toEqual([
+      "https://api.example.test/api/v1/customer/me/applications/application%2F123/form",
+      "https://api.example.test/api/v1/customer/me/applications/application%2F123/form",
+      "https://api.example.test/api/v1/customer/me/applications/application%2F123/documents",
+    ]);
+    expect(requests[0]?.init?.method).toBe("GET");
+    expect(requests[1]?.init?.method).toBe("PUT");
+    expect(requests[1]?.init?.body).toBe(JSON.stringify({ answers: { loan_purpose: "Education" } }));
+    expect(requests[2]?.init?.method).toBe("GET");
+    for (const request of requests) {
+      expect(request.init?.credentials).toBe("omit");
+      expect(request.init?.cache).toBe("no-store");
+      expect(request.init?.redirect).toBe("error");
+    }
+    expect(getAccessToken).toHaveBeenCalledTimes(3);
+  });
+
   it("loads application history and sends customer-scoped submit and withdraw actions", async () => {
     const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
     const application = {
