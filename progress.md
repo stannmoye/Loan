@@ -725,3 +725,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - The backend build passed on the provider-injection head, but two staff document route tests expected the wrong fixture actor string. The route correctly supplied `staff-reviewer-1`; both assertions now match the authenticated test actor.
 - Portal CI passed type-check and interaction tests on that earlier head; its browser/device checks were still in progress. A new exact-head run is required after the test correction and subsequent document lifecycle changes.
+
+
+### Follow-up — Private access grant validation
+
+- Customer and staff upload/download grant responses are marked no-store. The API rejects non-HTTPS URLs, URLs with embedded credentials/fragments, expired grants and grants exceeding the configured short lifetime; upload grants must use PUT.
+- Upload finalization is required to return an immutable key under the exact customer/application/request prefix before malware scanning begins.
