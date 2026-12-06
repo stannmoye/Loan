@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { documentReviewSchema, documentUploadRequestSchema } from '../src/domain/application-document.js';
 import { UnavailableDocumentScanner, UnavailableDocumentStorageProvider } from '../src/services/document-storage.js';
+import { assertSecureGrantUrl } from '../src/services/application-documents.js';
 
 describe('private document submission boundary', () => {
   it('accepts only bounded PDF/JPEG/PNG upload metadata and safe filenames', () => {
@@ -23,6 +24,14 @@ describe('private document submission boundary', () => {
     expect(documentReviewSchema.safeParse({ decision: 'accepted', reason: 'Document is legible and valid' }).success).toBe(true);
     expect(documentReviewSchema.safeParse({ decision: 'accepted', reason: 'ok' }).success).toBe(false);
     expect(documentReviewSchema.safeParse({ decision: 'approved', reason: 'Document is valid' }).success).toBe(false);
+  });
+
+  it('accepts only HTTPS grants with bounded future expiry', () => {
+    const validExpiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    expect(() => assertSecureGrantUrl('https://private-storage.example.test/object?signature=opaque', validExpiry, 300)).not.toThrow();
+    expect(() => assertSecureGrantUrl('http://private-storage.example.test/object', validExpiry, 300)).toThrow();
+    expect(() => assertSecureGrantUrl('https://user:pass@private-storage.example.test/object', validExpiry, 300)).toThrow();
+    expect(() => assertSecureGrantUrl('https://private-storage.example.test/object', new Date(Date.now() - 1000).toISOString(), 300)).toThrow();
   });
 
   it('fails closed when private storage is not configured and never assumes a clean scan', async () => {
