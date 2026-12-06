@@ -16,7 +16,7 @@ function canonicalize(value: unknown): string {
     const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
     return '{' + entries.map(([key, item]) => JSON.stringify(key) + ':' + canonicalize(item)).join(',') + '}';
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? 'null';
 }
 
 export async function listApplicationRiskPolicyVersions(policyCode?: string | undefined) {
@@ -29,7 +29,7 @@ export async function listApplicationRiskPolicyVersions(policyCode?: string | un
 
 export async function createApplicationRiskPolicyDraft(input: RiskPolicyDefinition, actorId: string) {
   const connection = await pool.getConnection();
-  const lockName = 'loan_risk_policy_' + input.policyCode;
+  const lockName = 'loan_risk_policy_' + createHash('sha256').update(input.policyCode).digest('hex').slice(0, 40);
   let lockAcquired = false;
   try {
     const [locks] = await connection.query<RowDataPacket[]>('SELECT GET_LOCK(?, 10) AS acquired', [lockName]);
@@ -44,8 +44,8 @@ export async function createApplicationRiskPolicyDraft(input: RiskPolicyDefiniti
     const definition = canonicalize(input);
     const definitionHash = createHash('sha256').update(definition).digest('hex');
     const [insert] = await connection.execute(
-      'INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by) VALUES (?, ?, \\'draft\\', ?, ?, ?)',
-      [input.policyCode, versionNumber, definition, definitionHash, actorId],
+      'INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+      [input.policyCode, versionNumber, 'draft', definition, definitionHash, actorId],
     );
     const id = Number((insert as { insertId: number }).insertId);
     await connection.execute(
