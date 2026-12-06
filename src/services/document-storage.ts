@@ -1,6 +1,8 @@
 export type DocumentUploadGrantInput = {
   storageKey: string;
   contentType: string;
+  maxBytes: number;
+  expectedSha256?: string;
   expiresInSeconds: number;
 };
 
