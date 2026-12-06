@@ -9,6 +9,7 @@ import { customerAccountRoutes } from './routes/customer-accounts.js';
 import { applicationWorkflowRoutes } from './routes/application-workflows.js';
 import { applicationFormAdminRoutes } from './routes/application-form-admin.js';
 import { applicationWorkflowAdminRoutes } from './routes/application-workflow-admin.js';
+import { kycVerificationRoutes } from './routes/kyc-verification.js';
 import { isDocumentStorageReady } from './services/document-storage.js';
 
 const app = Fastify({ logger: true, trustProxy: false, bodyLimit: 1_048_576 });
@@ -26,6 +27,7 @@ await app.register(customerAccountRoutes);
 await app.register(applicationWorkflowRoutes);
 await app.register(applicationFormAdminRoutes);
 await app.register(applicationWorkflowAdminRoutes);
+await app.register(kycVerificationRoutes);
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
