@@ -14,7 +14,7 @@ INSERT IGNORE INTO application_workflow_definitions
   (workflow_code, version_number, definition_json, active, created_by)
 VALUES
   ('customer-loan-application', 1,
-   JSON_OBJECT('stages', JSON_ARRAY('draft', 'submitted', 'under_review', 'awaiting_documents')),
+   JSON_OBJECT('stages', JSON_ARRAY('draft', 'submitted', 'under_review', 'awaiting_documents', 'withdrawn', 'cancelled')),
    1, 'system:migration');
 
 CREATE TABLE IF NOT EXISTS application_workflow_instances (
