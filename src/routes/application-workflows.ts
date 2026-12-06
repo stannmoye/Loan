@@ -10,7 +10,7 @@ import {
   requestApplicationDocuments,
   transitionApplication,
 } from '../services/application-workflows.js';
-import { reviewApplicationDocumentSubmission } from '../services/application-documents.js';
+import { createStaffDocumentDownloadGrant, reviewApplicationDocumentSubmission } from '../services/application-documents.js';
 
 export type ApplicationWorkflowRouteService = {
   listQueue: typeof listApplicationReviewQueue;
@@ -18,6 +18,7 @@ export type ApplicationWorkflowRouteService = {
   transition: typeof transitionApplication;
   requestDocuments: typeof requestApplicationDocuments;
   reviewDocument: typeof reviewApplicationDocumentSubmission;
+  downloadDocument: typeof createStaffDocumentDownloadGrant;
 };
 
 export type ApplicationWorkflowRouteOptions = {
@@ -32,6 +33,7 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
     transition: transitionApplication,
     requestDocuments: requestApplicationDocuments,
     reviewDocument: reviewApplicationDocumentSubmission,
+    downloadDocument: createStaffDocumentDownloadGrant,
   };
   const authorize = options.authorize ?? requirePermission;
 
@@ -57,6 +59,15 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
       if (!id.success) return reply.code(400).send({ error: 'Invalid application identifier' });
       if (!body.success) return reply.code(400).send({ error: 'Invalid workflow transition', details: body.error.flatten() });
       return { data: await service.transition(id.data, actorId, body.data.toStatus, body.data.reason) };
+    });
+
+    app.get<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/download', async (request, reply) => {
+      await authorize(request, 'applications:review');
+      const applicationId = applicationIdSchema.safeParse(request.params.applicationId);
+      const requestId = z.string().uuid().safeParse(request.params.requestId);
+      const submissionId = z.string().uuid().safeParse(request.params.submissionId);
+      if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
+      return { data: await service.downloadDocument(applicationId.data, requestId.data, submissionId.data) };
     });
 
     app.post<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/review', async (request, reply) => {
