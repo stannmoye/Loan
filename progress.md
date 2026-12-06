@@ -616,3 +616,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Tightened MySQL ownership constraints so a response row must reference the exact form-definition version pinned to its application, not merely any valid form definition.
 - Form response reads and version increments are scoped to the pinned definition; submission checks that a response exists for that same definition.
 - Extended the MySQL integration fixture to exercise versioned form definition and encrypted response revision constraints. Exact-head CI is pending for these additions.
+
+
+### Follow-up — Complete workflow event history and ownership constraints
+
+- Customer submission and withdrawal now append explicit workflow transition records, in addition to customer application events and audit events.
+- The default workflow definition includes the supported customer terminal states.
+- Strengthened the workflow-transition foreign key so a transition must reference the exact workflow instance belonging to that application.
+- MySQL integration fixtures now cover both customer submission and staff review transition records. These changes are awaiting the next exact-head CI run.
