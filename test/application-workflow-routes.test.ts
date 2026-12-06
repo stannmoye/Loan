@@ -1,3 +1,4 @@
+import type { FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApplicationWorkflowRoutes, type ApplicationWorkflowRouteService } from '../src/routes/application-workflows.js';
@@ -9,7 +10,7 @@ function makeApp() {
     transition: vi.fn(async (id: string, actor: string, to: string, reason: string) => ({ id, actor, to, reason })),
     requestDocuments: vi.fn(async (id: string, actor: string, input: unknown) => ({ id, actor, input })),
   } as unknown as ApplicationWorkflowRouteService;
-  const authorize = vi.fn(async (_request, permission: string) => {
+  const authorize = vi.fn(async (_request: FastifyRequest, permission: string) => {
     if (permission !== 'applications:review') throw Object.assign(new Error('Insufficient permission'), { statusCode: 403 });
     return 'staff-reviewer-1';
   });
