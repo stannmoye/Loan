@@ -4,6 +4,7 @@ import { pool } from '../db/pool.js';
 import { decryptCustomerProfile } from './customer-profile-crypto.js';
 import type { CustomerContext } from './customer-identity.js';
 import type { CreateCustomerLoanApplicationInput } from '../domain/customer-loan-application.js';
+import { validateApplicationWorkflowTransition } from '../domain/application-workflow.js';
 
 export class CustomerApplicationError extends Error {
   readonly statusCode: number;
@@ -145,11 +146,19 @@ export async function submitCustomerApplication(context: CustomerContext, applic
     );
     if (!formResponses[0]) throw new CustomerApplicationError('Complete and save the application form before submitting', 422);
     const [workflowRows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, current_stage FROM application_workflow_instances WHERE application_id = ? FOR UPDATE',
+      `SELECT w.id, w.current_stage, d.definition_json
+         FROM application_workflow_instances w
+         JOIN application_workflow_definitions d ON d.id = w.workflow_definition_id
+        WHERE w.application_id = ? FOR UPDATE`,
       [applicationId],
     );
     const workflow = workflowRows[0];
     if (!workflow || workflow.current_stage !== 'draft') throw new CustomerApplicationError('Application workflow is unavailable or inconsistent');
+    const workflowDefinition = typeof workflow.definition_json === 'string'
+      ? JSON.parse(workflow.definition_json) as object
+      : workflow.definition_json as object;
+    const transitionError = validateApplicationWorkflowTransition('draft', 'submitted', 'Customer submitted application', workflowDefinition);
+    if (transitionError) throw new CustomerApplicationError(transitionError, 422);
     const [update] = await connection.execute<ResultSetHeader>(
       `UPDATE customer_loan_applications SET status = 'submitted', submitted_at = CURRENT_TIMESTAMP(6)
         WHERE id = ? AND customer_id = ? AND status = 'draft'`, [applicationId, context.customerId]);
@@ -184,11 +193,22 @@ export async function withdrawCustomerApplication(context: CustomerContext, appl
       throw new CustomerApplicationError('This application can no longer be withdrawn');
     }
     const [workflowRows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, current_stage FROM application_workflow_instances WHERE application_id = ? FOR UPDATE',
+      `SELECT w.id, w.current_stage, d.definition_json
+         FROM application_workflow_instances w
+         JOIN application_workflow_definitions d ON d.id = w.workflow_definition_id
+        WHERE w.application_id = ? FOR UPDATE`,
       [applicationId],
     );
     const workflow = workflowRows[0];
     if (!workflow || workflow.current_stage !== row.status) throw new CustomerApplicationError('Application workflow is unavailable or inconsistent');
+    const workflowDefinition = typeof workflow.definition_json === 'string'
+      ? JSON.parse(workflow.definition_json) as object
+      : workflow.definition_json as object;
+    const transitionError = validateApplicationWorkflowTransition(
+      String(row.status) as import('../domain/application-workflow.js').ApplicationWorkflowStatus,
+      'withdrawn', 'Customer withdrew application', workflowDefinition,
+    );
+    if (transitionError) throw new CustomerApplicationError(transitionError, 422);
     const [update] = await connection.execute<ResultSetHeader>(
       `UPDATE customer_loan_applications SET status = 'withdrawn'
         WHERE id = ? AND customer_id = ? AND status = ?`, [applicationId, context.customerId, row.status]);
