@@ -181,6 +181,39 @@ try {
         WHERE id = ? AND customer_id = ? AND status = 'under_review'`,
       [applicationId, customerId],
     );
+    const uploadedBytes = Buffer.from('%PDF-1.7 synthetic document upload fixture');
+    const uploadId = randomUUID();
+    const uploadHash = createHash('sha256').update(uploadedBytes).digest('hex');
+    await db.execute(
+      `INSERT INTO customer_application_document_uploads
+        (id, document_request_id, application_id, customer_id, storage_key, original_filename,
+         content_type, size_bytes, sha256)
+       VALUES (?, ?, ?, ?, ?, 'proof-of-address.pdf', 'application/pdf', ?, ?)`,
+      [uploadId, documentRequestId, applicationId, customerId,
+        customerId + '/' + applicationId + '/' + uploadId + '.quarantine', uploadedBytes.length, uploadHash],
+    );
+    const [[upload]] = await db.query(
+      'SELECT status, sha256, size_bytes FROM customer_application_document_uploads WHERE id = ?',
+      [uploadId],
+    );
+    assert.equal(upload.status, 'quarantined', 'uploaded evidence must remain quarantined until scanning/review accepts it');
+    assert.equal(upload.sha256, uploadHash, 'document content hash must be persisted');
+    assert.equal(Number(upload.size_bytes), uploadedBytes.length, 'document byte length must be persisted');
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_application_document_uploads
+          (id, document_request_id, application_id, customer_id, storage_key, original_filename,
+           content_type, size_bytes, sha256)
+         VALUES (?, ?, ?, ?, ?, 'wrong-owner.pdf', 'application/pdf', 24, ?)`,
+        [randomUUID(), documentRequestId, applicationId, randomUUID(),
+          'wrong-owner/' + randomUUID() + '/wrong-owner.quarantine', uploadHash],
+      ),
+      'a document upload associated with a different application owner',
+    );
+    await db.execute(
+      "UPDATE customer_application_document_requests SET status = 'submitted' WHERE id = ? AND application_id = ? AND customer_id = ?",
+      [documentRequestId, applicationId, customerId],
+    );
     await db.execute(
       `INSERT INTO customer_loan_application_events
         (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
@@ -268,7 +301,7 @@ try {
     throw error;
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history, security events, customer application ownership, staff review timeline, document request ownership and audit linkage.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history, security events, customer application ownership, staff review timeline, document request ownership, quarantined upload metadata and audit linkage.');
 } finally {
   await db.end();
 }
