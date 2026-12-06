@@ -426,6 +426,9 @@ export async function expirePendingDocumentUploads(batchSize = 250, storage: Doc
         catch { cleanupFailedCount += 1; }
       }
     }
+    if (cleanupFailedCount > 0) {
+      await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES ('system:document-upload-expiry', 'system.document.staging_cleanup_failed', 'application_document_submission_batch', ?, JSON_OBJECT('count', ?))`, [randomUUID(), cleanupFailedCount]);
+    }
     return { expiredCount, scannedCount: rows.length, cleanupFailedCount };
   } catch (error) {
     await connection.rollback();
