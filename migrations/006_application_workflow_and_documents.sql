@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS application_workflow_instances (
     REFERENCES customer_loan_applications(id) ON DELETE RESTRICT,
   CONSTRAINT fk_application_workflow_definition FOREIGN KEY (workflow_definition_id)
     REFERENCES application_workflow_definitions(id) ON DELETE RESTRICT,
-  UNIQUE KEY uq_application_workflow_instance (application_id)
+  UNIQUE KEY uq_application_workflow_instance (application_id),
+  UNIQUE KEY uq_application_workflow_instance_owner (id, application_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS application_workflow_transitions (
@@ -41,10 +42,8 @@ CREATE TABLE IF NOT EXISTS application_workflow_transitions (
   to_stage VARCHAR(40) NOT NULL,
   reason VARCHAR(2000) NOT NULL,
   created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  CONSTRAINT fk_application_transition_instance FOREIGN KEY (workflow_instance_id)
-    REFERENCES application_workflow_instances(id) ON DELETE RESTRICT,
-  CONSTRAINT fk_application_transition_application FOREIGN KEY (application_id)
-    REFERENCES customer_loan_applications(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_application_transition_instance_owner FOREIGN KEY (workflow_instance_id, application_id)
+    REFERENCES application_workflow_instances(id, application_id) ON DELETE RESTRICT,
   INDEX idx_application_transition_history (application_id, created_at, id)
 ) ENGINE=InnoDB;
 
