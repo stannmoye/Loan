@@ -277,6 +277,36 @@ try {
        VALUES (?, 'staff', 'ci-reviewer', 'document.requested', 'Required to complete application review')`,
       [documentId],
     );
+    const [workflowV2Insert] = await db.execute(
+      `INSERT INTO application_workflow_definitions (workflow_code, version_number, definition_json, active, created_by)
+       SELECT workflow_code, 2, definition_json, 0, 'ci-workflow-author'
+         FROM application_workflow_definitions WHERE id = ?`,
+      [workflowDefinition.id],
+    );
+    const workflowV2Id = workflowV2Insert.insertId;
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_workflow_definitions (workflow_code, version_number, definition_json, active, created_by)
+         SELECT workflow_code, 2, definition_json, 0, 'ci-workflow-author'
+           FROM application_workflow_definitions WHERE id = ?`,
+        [workflowDefinition.id],
+      ),
+      'a duplicate application workflow version',
+    );
+    await db.execute(
+      "UPDATE application_workflow_definitions SET active = 0 WHERE workflow_code = 'customer-loan-application' AND active = 1",
+    );
+    await db.execute('UPDATE application_workflow_definitions SET active = 1 WHERE id = ?', [workflowV2Id]);
+    const [[{ activeWorkflowCount }]] = await db.query(
+      "SELECT COUNT(*) AS activeWorkflowCount FROM application_workflow_definitions WHERE workflow_code = 'customer-loan-application' AND active = 1",
+    );
+    const [[{ pinnedWorkflowCount }]] = await db.query(
+      'SELECT COUNT(*) AS pinnedWorkflowCount FROM application_workflow_instances WHERE application_id = ? AND workflow_definition_id = ?',
+      [applicationId, workflowDefinition.id],
+    );
+    assert.equal(Number(activeWorkflowCount), 1, 'only one workflow version should be active in the integration scenario');
+    assert.equal(Number(pinnedWorkflowCount), 1, 'existing applications must remain pinned to their original workflow version');
+
     const [[{ workflowCount }]] = await db.query(
       'SELECT COUNT(*) AS workflowCount FROM application_workflow_instances WHERE application_id = ?',
       [applicationId],
@@ -312,7 +342,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, immutable encrypted form response versions, transitions, and customer-owned document request constraints.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, and customer-owned document request constraints.');
 } finally {
   await db.end();
 }
