@@ -14,6 +14,7 @@ import { listCustomerDocumentRequests } from '../services/application-workflows.
 import { getCustomerApplicationForm, saveCustomerApplicationForm } from '../services/application-forms.js';
 import { createCustomerDocumentDownloadGrant, createCustomerDocumentUploadGrant, completeCustomerDocumentUpload } from '../services/application-documents.js';
 import { documentUploadRequestSchema } from '../domain/application-document.js';
+import type { DocumentScanner, DocumentStorageProvider } from '../services/document-storage.js';
 import {
   CustomerAuthError,
   extractBearerToken,
@@ -62,6 +63,8 @@ export type CustomerAccountRouteOptions = {
   consentVersions: CustomerConsentVersions | null;
   applicationDeclarationVersion: string | null;
   applicationFormEncryptionKeyHex: string | null;
+  documentStorageProvider?: DocumentStorageProvider;
+  documentScanner?: DocumentScanner;
   verifyToken?: typeof verifyCustomerAccessToken;
   service?: CustomerAccountService;
   applicationService?: CustomerApplicationRouteService;
@@ -272,7 +275,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       if (!body.success) return reply.code(400).send({ error: 'Invalid document upload metadata', details: body.error.flatten() });
       reply.header('Cache-Control', 'no-store');
       reply.header('Pragma', 'no-cache');
-      return reply.code(201).send({ data: await applicationService.createDocumentUpload(context, applicationId.data, requestId.data, body.data) });
+      return reply.code(201).send({ data: await applicationService.createDocumentUpload(context, applicationId.data, requestId.data, body.data, options.documentStorageProvider) });
     });
 
     app.post<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/complete', async (request, reply) => {
@@ -282,7 +285,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const requestId = z.string().uuid().safeParse(request.params.requestId);
       const submissionId = z.string().uuid().safeParse(request.params.submissionId);
       if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
-      return { data: await applicationService.completeDocumentUpload(context, applicationId.data, requestId.data, submissionId.data) };
+      return { data: await applicationService.completeDocumentUpload(context, applicationId.data, requestId.data, submissionId.data, options.documentStorageProvider, options.documentScanner) };
     });
 
     app.get<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/download', async (request, reply) => {
@@ -294,7 +297,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
       reply.header('Cache-Control', 'no-store');
       reply.header('Pragma', 'no-cache');
-      return { data: await applicationService.getDocumentDownload(context, applicationId.data, requestId.data, submissionId.data) };
+      return { data: await applicationService.getDocumentDownload(context, applicationId.data, requestId.data, submissionId.data, options.documentStorageProvider) };
     });
 
     app.post<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/submit', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
