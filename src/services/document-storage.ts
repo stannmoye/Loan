@@ -122,6 +122,11 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     await chmod(this.root(), 0o700);
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
     await chmod(path.dirname(target), 0o700);
+    const capacity = await statfs(this.root());
+    const freeBytes = Number(capacity.bavail) * Number(capacity.bsize);
+    if (freeBytes < bytes.length + this.minimumFreeBytes) {
+      throw Object.assign(new Error('Insufficient free document storage capacity'), { code: 'ENOSPC' });
+    }
     const handle = await open(target, 'wx', 0o600);
     try {
       await handle.writeFile(bytes);
