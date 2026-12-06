@@ -88,6 +88,15 @@ The companion [Stage 1 CI 44578577610](https://github.com/stannmoye/Loan/actions
 This still verifies a typed client and backend API foundation, not a live sign-in experience. No identity provider is configured, and the portal views remain in sample mode.
 
 
+## Stage 6 customer application API contract
+
+The typed client now also includes:
+- Reading the exact versioned form pinned to a customer's own draft application.
+- Saving form answers through the authenticated PUT route; the backend validates and stores encrypted immutable response revisions.
+- Listing document requests for the customer's own application.
+
+These methods are contract-only until a customer identity provider and the dedicated application-form encryption key are configured. The portal screens remain in sample mode; no file upload or document download is exposed because private storage and malware scanning are not configured.
+
 ## Latest identity-client verification
 
 Exact-head [Portal CI 44579153905](https://github.com/stannmoye/Loan/actions/runs/44579153905) passed frontend production build, 19 tests across 3 files and Playwright desktop/mobile checks (9 passed, one desktop-only navigation check skipped). The [browser QA artifact](https://github.com/stannmoye/Loan/actions/runs/44579153905/artifacts/14556354151) was uploaded.
