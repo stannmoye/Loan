@@ -8,6 +8,10 @@ service = (root / 'src/services/loan-products.ts').read_text()
 routes = (root / 'src/routes/loan-products.ts').read_text()
 seed_runner = (root / 'src/db/seed.ts').read_text()
 db_pool = (root / 'src/db/pool.ts').read_text()
+kyc_schema = (root / 'migrations/009_kyc_verification_cases.sql').read_text()
+underwriting_schema = (root / 'migrations/010_manual_underwriting_reviews.sql').read_text()
+underwriting_service = (root / 'src/services/manual-underwriting.ts').read_text()
+underwriting_domain = (root / 'src/domain/manual-underwriting.ts').read_text()
 
 # A reference-data re-seed may update labels, but must not override admin activation controls.
 currency_upsert = seed.split('INSERT INTO currencies', 1)[1].split('INSERT INTO countries', 1)[0]
@@ -39,6 +43,17 @@ migration_runner = (root / 'src/db/migrate.ts').read_text()
 assert 'SELECT GET_LOCK(?, 30)' in migration_runner
 assert 'SELECT RELEASE_LOCK(?)' in migration_runner
 assert 'migrationLockAcquired' in migration_runner
+
+# KYC and underwriting are human-review case workflows, not automated lending decisions.
+assert 'uq_kyc_active_application' in kyc_schema
+assert "outcome = 'unavailable'" in kyc_schema
+assert 'uq_underwriting_active_application' in underwriting_schema
+assert "recommendation ENUM('further_human_review','request_information','escalate','no_recommendation')" in underwriting_schema
+assert 'approve' not in underwriting_schema.lower()
+assert "String(cases[0].opened_by) === actorId" in underwriting_service
+assert "String(cases[0].status) !== 'in_review'" in underwriting_service
+assert 'FOR UPDATE' in underwriting_service
+assert 'closed_no_recommendation' in underwriting_domain
 
 assert 'await connection.beginTransaction();' in seed_runner and 'await connection.commit();' in seed_runner and 'await connection.rollback();' in seed_runner
 assert "['mysql:', 'mysql2:'].includes(databaseUrl.protocol)" in db_pool
