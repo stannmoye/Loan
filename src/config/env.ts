@@ -18,6 +18,7 @@ const envSchema = z.object({
   CUSTOMER_TERMS_OF_SERVICE_VERSION: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
   CUSTOMER_APPLICATION_DECLARATION_VERSION: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
   CUSTOMER_DOCUMENT_STORAGE_DIR: z.string().min(1).optional(),
+  CUSTOMER_DOCUMENT_ENCRYPTION_KEY_HEX: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
   CORS_ORIGIN: z.string().url(),
 });
 
