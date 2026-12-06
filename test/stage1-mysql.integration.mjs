@@ -64,7 +64,7 @@ try {
         AND column_name = 'recommendation'`,
   );
   assert.ok(recommendationColumn.columnType.includes('further_human_review'));
-  assert.ok(!recommendationColumn.column_type.includes('approve'), 'underwriting recommendation enum must not contain approval decisions');
+  assert.ok(!recommendationColumn.columnType.includes('approve'), 'underwriting recommendation enum must not contain approval decisions');
 
   const [[category]] = await db.query("SELECT id FROM loan_categories WHERE code = 'personal-consumer'");
   const [[type]] = await db.query("SELECT id FROM loan_product_types WHERE code = 'personal-loan' AND category_id = ?", [category.id]);
