@@ -373,7 +373,7 @@ export async function rescanApplicationDocumentSubmission(
   }
 }
 
-export async function expirePendingDocumentUploads(batchSize = 250) {
+export async function expirePendingDocumentUploads(batchSize = 250, storage: DocumentStorageProvider = documentStorageProvider) {
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
     throw new ApplicationDocumentError('Expiry batch size must be between 1 and 1000', 400);
   }
@@ -381,7 +381,7 @@ export async function expirePendingDocumentUploads(batchSize = 250) {
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      `SELECT id, document_request_id, customer_id
+      `SELECT id, document_request_id, customer_id, storage_key
          FROM application_document_submissions
         WHERE upload_status = 'pending_upload'
           AND upload_expires_at IS NOT NULL
@@ -419,7 +419,14 @@ export async function expirePendingDocumentUploads(batchSize = 250) {
       );
     }
     await connection.commit();
-    return { expiredCount, scannedCount: rows.length };
+    let cleanupFailedCount = 0;
+    if (storage.deleteStagedObject) {
+      for (const row of rows) {
+        try { await storage.deleteStagedObject(String(row.storage_key)); }
+        catch { cleanupFailedCount += 1; }
+      }
+    }
+    return { expiredCount, scannedCount: rows.length, cleanupFailedCount };
   } catch (error) {
     await connection.rollback();
     throw error;
