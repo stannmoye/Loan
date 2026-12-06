@@ -23,6 +23,21 @@ function safeFileName(value: string): string {
   return value.replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 255);
 }
 
+function assertSecureGrantUrl(urlValue: string, expiresAtValue: string, maximumSeconds: number): void {
+  let url: URL;
+  try {
+    url = new URL(urlValue);
+  } catch {
+    throw new ApplicationDocumentError('Storage provider returned an invalid access URL', 502);
+  }
+  const expiry = new Date(expiresAtValue).getTime();
+  const now = Date.now();
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash ||
+      !Number.isFinite(expiry) || expiry <= now || expiry > now + maximumSeconds * 1000 + 30000) {
+    throw new ApplicationDocumentError('Storage provider returned an unsafe or invalid access grant', 502);
+  }
+}
+
 export async function createCustomerDocumentUploadGrant(
   context: CustomerContext,
   applicationId: string,
@@ -59,6 +74,8 @@ export async function createCustomerDocumentUploadGrant(
     ...(input.sha256 ? { expectedSha256: input.sha256.toLowerCase() } : {}),
     expiresInSeconds: 600,
   });
+  assertSecureGrantUrl(grant.url, grant.expiresAt, 600);
+  if (grant.method !== 'PUT') throw new ApplicationDocumentError('Storage provider returned an unsupported upload method', 502);
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -260,6 +277,7 @@ export async function createCustomerDocumentDownloadGrant(
   );
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available for download', 404);
   const grant = await storage.createDownloadGrant(String(rows[0].storage_key), 300);
+  assertSecureGrantUrl(grant.url, grant.expiresAt, 300);
   await pool.execute(
     `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
      VALUES (?, 'customer.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`,
