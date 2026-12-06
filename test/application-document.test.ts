@@ -31,6 +31,7 @@ describe('private document submission boundary', () => {
     await expect(storage.createUploadGrant({
       storageKey: 'customers/c1/applications/a1/documents/d1/s1',
       contentType: 'application/pdf',
+      maxBytes: 250000,
       expiresInSeconds: 600,
     })).rejects.toMatchObject({ statusCode: 503 });
     await expect(scanner.scan('private-object-key')).resolves.toBe('unavailable');
