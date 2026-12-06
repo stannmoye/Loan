@@ -930,3 +930,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 ### Stacked Stage 6 CI rerun
 
 - The Stage 6 base branch workflow-filter update passed both Stage 1 CI and Portal CI on commit `14a4de8`; the feature branch remains draft and unmerged.
+
+
+### Stage 7 operations portal increment (CI pending)
+
+- Added a typed administrator operations API client for verification queues, case detail/create, provider checks, human reviews and risk policy versions/drafts/publication. Requests obtain a fresh injected admin token, use HTTPS except loopback development, omit cookies, disable caching and reject redirects.
+- Added a dedicated responsive KYC & verification workspace in the existing Operations navigation without changing the customer portal structure. It supports server-backed case queues, linked document references, provider result history, independent human review and advisory risk-policy version management.
+- The disconnected state explicitly shows that no administrator identity provider/token callback is configured and does not load fabricated customer cases. The default app preview does not instantiate the adapter.
+- Added API client tests, workspace interaction tests and navigation coverage for the safe disconnected state. Portal build, component tests and desktop/mobile browser QA are pending exact-head CI.
