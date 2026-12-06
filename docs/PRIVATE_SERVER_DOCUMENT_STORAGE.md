@@ -24,7 +24,9 @@ All customer and application documents are stored on the Loan application server
 
 ## Encryption, scanning and operations
 
-- The mounted volume must use encryption at rest. The API-to-client connection must use TLS.
+- Every document object is additionally encrypted by the API with AES-256-GCM before it is written to the filesystem. The binary envelope stores a magic/version marker, a fresh 96-bit nonce, the authentication tag and ciphertext; plaintext is exposed only in memory for checksum validation, API response or a short-lived private scanner temp file.
+- Configure a dedicated random 32-byte `DOCUMENT_ENCRYPTION_KEY_HEX` from a secret manager. Never reuse profile/form keys or commit the value. Losing the key makes existing documents unreadable; rotation requires an offline, verified re-encryption of every active and quarantined object before switching keys. Back up the key separately under controlled recovery procedures.
+- The mounted volume must also use host-level encryption as defense in depth. The API-to-client connection must use TLS.
 - The server integration invokes a local ClamAV command (`DOCUMENT_SCANNER_COMMAND`, default `clamscan`). It reports clean/infected/unavailable. Unavailable is not clean and blocks acceptance/download; install ClamAV and keep its virus database current on the same host.
 - Schedule `npm run jobs:expire-document-uploads` and staging-file cleanup. Apply a documented retention policy to finalized documents and their audit metadata.
 - Back up the private volume using encrypted backups with restricted access. Test restore and ensure restored files match stored SHA-256 checksums.
@@ -33,7 +35,7 @@ All customer and application documents are stored on the Loan application server
 
 ## Deployment gate
 
-The filesystem adapter and authenticated API endpoints are implemented. Upload-grant creation returns 503 until `DOCUMENT_STORAGE_ROOT` is set to an absolute path. Document review/download remains blocked unless ClamAV reports a clean scan. Production collection must remain disabled until the configured path is a persistent encrypted mounted volume, API-only access is enforced, TLS is enabled, the scanner database is current, backups are encrypted and a restore test succeeds. A local directory inside an ephemeral container is not acceptable production storage.
+The filesystem adapter and authenticated API endpoints are implemented. Upload-grant creation and `/ready` return 503 until `DOCUMENT_STORAGE_ROOT`, the mounted volume, the 100 MB free-space reserve and a valid `DOCUMENT_ENCRYPTION_KEY_HEX` are available. Document review/download remains blocked unless ClamAV reports a clean scan. Production collection must remain disabled until the configured path is a persistent encrypted mounted volume, API-only access is enforced, TLS is enabled, the scanner database is current, backups are encrypted and a restore test succeeds. A local directory inside an ephemeral container is not acceptable production storage.
 
 
 ## API container deployment example
@@ -43,5 +45,5 @@ The filesystem adapter and authenticated API endpoints are implemented. Upload-g
 - The example creates dedicated persistent volumes for customer documents and the ClamAV signature database. Docker named volumes are **not automatically encrypted**. Place Docker's volume data on encrypted host storage (or replace the named document volume with an encrypted host bind mount) before handling real customer files.
 - Set database and CORS values through the deployment secret/environment manager. Configure customer identity issuer/audience/public key and form encryption key only after the identity provider and key custody process are approved.
 - Install the example entries from \`deploy/loan-document-operations.cron.example\` in the host crontab after changing \`/opt/loan\` to the deployment path. This runs upload expiry/staging cleanup every ten minutes and refreshes ClamAV signatures daily.
-- The production image sets `DOCUMENT_STORAGE_REQUIRE_MOUNT=true` and reserves at least 100 MB (`DOCUMENT_STORAGE_MIN_FREE_BYTES`). The API `/ready` endpoint returns 503 unless `DOCUMENT_STORAGE_ROOT` is an exact mount point with sufficient writable capacity and the local ClamAV engine/database can scan a harmless probe. Compose health checks use `/ready`, so a missing volume or unavailable scanner prevents the container from becoming healthy. Do not weaken this guard in production.
+- The production image sets `DOCUMENT_STORAGE_REQUIRE_MOUNT=true`, requires `DOCUMENT_ENCRYPTION_KEY_HEX`, and reserves at least 100 MB (`DOCUMENT_STORAGE_MIN_FREE_BYTES`). The API `/ready` endpoint returns 503 unless `DOCUMENT_STORAGE_ROOT` is an exact mount point with sufficient writable capacity and the local ClamAV engine/database can scan a harmless probe. Compose health checks use `/ready`, so a missing volume or unavailable scanner prevents the container from becoming healthy. Do not weaken this guard in production.
 - Before release, perform a restore exercise from encrypted backup and compare every restored object's SHA-256 value with the database metadata. Keep quarantined malware-positive files private and subject to an approved security-retention policy.
