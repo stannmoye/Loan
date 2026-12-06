@@ -506,7 +506,10 @@ export async function getCustomerDocumentContent(
   );
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
-  if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) {
+    await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES ('system:document-integrity', 'system.document.integrity_check_failed', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [submissionId, rows[0].application_id, rows[0].document_request_id]);
+    throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  }
   await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'customer.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [`customer:${context.customerId}`, submissionId, rows[0].application_id, rows[0].document_request_id]);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
@@ -528,7 +531,10 @@ export async function getStaffDocumentContent(
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
-  if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) {
+    await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES ('system:document-integrity', 'system.document.integrity_check_failed', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [submissionId, applicationId, requestId]);
+    throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  }
   await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'staff.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [actorId, submissionId, applicationId, requestId]);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
