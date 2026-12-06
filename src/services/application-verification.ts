@@ -11,6 +11,13 @@ export class ApplicationVerificationError extends Error {
   }
 }
 
+export function assertIndependentVerificationReviewer(caseCreatorId: string, reviewerId: string): void {
+  if (caseCreatorId === reviewerId) {
+    throw new ApplicationVerificationError('The case creator cannot review their own verification case', 403);
+  }
+}
+
+
 export async function createApplicationVerificationCase(applicationId: string, actorId: string, input: CreateVerificationCaseInput) {
   const connection = await pool.getConnection();
   const caseId = randomUUID();
@@ -144,7 +151,7 @@ export async function reviewApplicationVerificationCase(caseId: string, actorId:
     );
     const item = rows[0];
     if (!item) throw new ApplicationVerificationError('Verification case not found', 404);
-    if (String(item.created_by) === actorId) throw new ApplicationVerificationError('The case creator cannot review their own verification case', 403);
+    assertIndependentVerificationReviewer(String(item.created_by), actorId);
     if (!['open', 'provider_unavailable', 'requires_manual_review', 'needs_more_information'].includes(String(item.status))) throw new ApplicationVerificationError('This verification case is not awaiting a human review');
     if (item.verification_type === 'document_authenticity') {
       const [docs] = await connection.execute<RowDataPacket[]>(
