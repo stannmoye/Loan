@@ -10,7 +10,7 @@ import {
   type CustomerNotificationKind,
   type CustomerSection, type FinanceCategory
 } from "./customer-data";
-import type { CustomerApplication, CustomerApplicationApi, CustomerApplicationStatus } from "./customer-api";
+import type { CustomerApplication, CustomerApplicationApi, CustomerApplicationStatus, CustomerDocumentRequest } from "./customer-api";
 
 type CustomerExperienceProps = {
   section: CustomerSection;
@@ -472,7 +472,72 @@ function MyLoansCentre({ onSectionChange }: Pick<CustomerExperienceProps, "onSec
   </div>;
 }
 
-function DocumentsCentre() {
+function DocumentsCentre({ applicationApi, onNotice }: Pick<CustomerExperienceProps, "applicationApi" | "onNotice">) {
+  const [liveRequests, setLiveRequests] = useState<Array<{ applicationId: string; applicationReference: string; request: CustomerDocumentRequest }>>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<Record<string, File>>({});
+  const [busyRequest, setBusyRequest] = useState<string | null>(null);
+
+  async function refreshLiveRequests() {
+    if (!applicationApi) return;
+    setLiveLoading(true);
+    setLiveError(null);
+    try {
+      const applications = await applicationApi.listApplications();
+      const groups = await Promise.all(applications.map(async (application) => ({
+        applicationId: application.id,
+        applicationReference: application.id.slice(0, 8).toUpperCase(),
+        requests: await applicationApi.listApplicationDocuments(application.id),
+      })));
+      setLiveRequests(groups.flatMap((group) => group.requests.map((request) => ({
+        applicationId: group.applicationId,
+        applicationReference: group.applicationReference,
+        request,
+      }))));
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : "Document requests could not be loaded.");
+    } finally {
+      setLiveLoading(false);
+    }
+  }
+
+  useEffect(() => { void refreshLiveRequests(); }, [applicationApi]);
+
+  async function uploadRequestedDocument(applicationId: string, requestId: string) {
+    const file = selectedFiles[requestId];
+    if (!applicationApi?.uploadApplicationDocument || !file) return;
+    setBusyRequest(requestId);
+    try {
+      const result = await applicationApi.uploadApplicationDocument(applicationId, requestId, file);
+      setSelectedFiles((current) => { const next = { ...current }; delete next[requestId]; return next; });
+      onNotice(result.scanStatus === "clean" ? "Document received and malware scan completed." : "Document stored securely; scanning is not yet complete.");
+      await refreshLiveRequests();
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Document upload failed.");
+    } finally { setBusyRequest(null); }
+  }
+
+  if (applicationApi) return <div className="customer-experience">
+    <PageHeading eyebrow="DOCUMENT CENTRE" title="Your requested documents." description="Upload only files requested for your applications. Files are sent to the Loan server over your authenticated session." />
+    <section className="server-document-panel" aria-live="polite">
+      <div className="server-document-panel-heading"><span><LockKeyhole size={18} /></span><div><strong>Private server storage</strong><p>Documents are stored on the Loan application server and are not placed in a public file directory.</p></div></div>
+      {liveLoading && <p className="server-document-state">Loading your document requests…</p>}
+      {liveError && <div className="server-document-error" role="alert">{liveError}<button onClick={() => void refreshLiveRequests()}>Try again</button></div>}
+      {!liveLoading && !liveError && liveRequests.length === 0 && <div className="server-document-empty"><FolderCheck size={25} /><strong>No document requests</strong><p>There are no document requests attached to your applications right now.</p></div>}
+      {liveRequests.map(({ applicationId, applicationReference, request }) => {
+        const canUpload = ["requested", "rejected"].includes(request.status);
+        const file = selectedFiles[request.id];
+        return <article className="server-document-request" key={request.id}>
+          <div className="server-document-request-copy"><span>APPLICATION {applicationReference}</span><strong>{request.title}</strong><p>{request.instructions}</p><small>Status: {request.status.replaceAll("_", " ")}{request.latest_scan_status ? " · Scan: " + request.latest_scan_status : ""}</small></div>
+          {canUpload && <div className="server-document-upload-control"><input aria-label={"Choose file for " + request.title} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setSelectedFiles((current) => ({ ...current, [request.id]: event.target.files?.[0] as File }))} /><button disabled={!file || busyRequest === request.id || !applicationApi.uploadApplicationDocument} onClick={() => void uploadRequestedDocument(applicationId, request.id)}>{busyRequest === request.id ? "Uploading…" : "Upload securely"}</button></div>}
+          {!canUpload && <span className="server-document-status">{request.status === "accepted" ? "Accepted" : request.status === "uploaded_pending_scan" ? "Scanning pending" : request.status === "uploaded" ? "Under review" : "Not uploadable"}</span>}
+        </article>;
+      })}
+      <p className="server-document-footnote">Maximum 10 MB per file. PDF, JPEG and PNG only. Uploads remain unavailable if server storage is not configured or the server cannot safely accept the file.</p>
+    </section>
+  </div>;
+
   const documentCategories = [
     { title: "Identity & personal details", detail: "Examples include identity evidence and details needed to confirm an application.", icon: UserRound, tone: "identity" },
     { title: "Address & residency", detail: "Examples may include recent correspondence accepted under local requirements.", icon: FileCheck2, tone: "address" },
@@ -694,7 +759,7 @@ export function CustomerExperience({ section, onSectionChange, onNotice, applica
     case "explore": return <ExploreFinance onNotice={onNotice} />;
     case "applications": return <ApplicationJourney onSectionChange={onSectionChange} applicationApi={applicationApi} />;
     case "loans": return <MyLoansCentre onSectionChange={onSectionChange} />;
-    case "documents": return <DocumentsCentre />;
+    case "documents": return <DocumentsCentre applicationApi={applicationApi} onNotice={onNotice} />;
     case "notifications": return <NotificationsCentre onSectionChange={onSectionChange} />;
     case "help": return <HelpCentre onNotice={onNotice} onSectionChange={onSectionChange} />;
     case "security": return <SecurityProfile onNotice={onNotice} />;
