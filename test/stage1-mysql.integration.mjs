@@ -193,10 +193,11 @@ try {
         customerId + '/' + applicationId + '/' + uploadId + '.quarantine', uploadedBytes.length, uploadHash],
     );
     const [[upload]] = await db.query(
-      'SELECT status, sha256, size_bytes FROM customer_application_document_uploads WHERE id = ?',
+      'SELECT status, sha256, size_bytes, storage_format FROM customer_application_document_uploads WHERE id = ?',
       [uploadId],
     );
     assert.equal(upload.status, 'quarantined', 'uploaded evidence must remain quarantined until scanning/review accepts it');
+    assert.equal(upload.storage_format, 'aes-256-gcm-v1', 'encrypted document storage format must be recorded');
     assert.equal(upload.sha256, uploadHash, 'document content hash must be persisted');
     assert.equal(Number(upload.size_bytes), uploadedBytes.length, 'document byte length must be persisted');
     const secondApplicationId = randomUUID();
