@@ -131,10 +131,11 @@ export async function submitCustomerApplication(context: CustomerContext, applic
       `UPDATE customer_loan_applications SET status = 'submitted', submitted_at = CURRENT_TIMESTAMP(6)
         WHERE id = ? AND customer_id = ? AND status = 'draft'`, [applicationId, context.customerId]);
     if (update.affectedRows !== 1) throw new CustomerApplicationError('Application state changed; refresh and retry');
-    await connection.execute(
+    const [workflowUpdate] = await connection.execute<ResultSetHeader>(
       "UPDATE application_workflow_instances SET current_stage = 'submitted' WHERE application_id = ? AND current_stage = 'draft'",
       [applicationId],
     );
+    if (workflowUpdate.affectedRows !== 1) throw new CustomerApplicationError('Application workflow is unavailable or inconsistent');
     await audit(connection, context.customerId, applicationId, 'customer.application.submitted', 'draft', 'submitted');
     await connection.commit();
     return { id: applicationId, status: 'submitted' };
@@ -158,6 +159,10 @@ export async function withdrawCustomerApplication(context: CustomerContext, appl
       `UPDATE customer_loan_applications SET status = 'withdrawn'
         WHERE id = ? AND customer_id = ? AND status = ?`, [applicationId, context.customerId, row.status]);
     if (update.affectedRows !== 1) throw new CustomerApplicationError('Application state changed; refresh and retry');
+    await connection.execute(
+      'UPDATE application_workflow_instances SET current_stage = \'withdrawn\' WHERE application_id = ?',
+      [applicationId],
+    );
     await audit(connection, context.customerId, applicationId, 'customer.application.withdrawn', String(row.status), 'withdrawn');
     await connection.commit();
     return { id: applicationId, status: 'withdrawn' };
