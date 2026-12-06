@@ -1,6 +1,6 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { applicationFormDraftSchema, type ApplicationFormDraftInput } from '../domain/application-form.js';
+import { applicationFormDraftSchema } from '../domain/application-form.js';
 import { requirePermission } from '../plugins/admin-auth.js';
 import {
   activateApplicationForm,
@@ -39,7 +39,7 @@ export function buildApplicationFormAdminRoutes(options: ApplicationFormAdminRou
       const actorId = await authorize(request, 'application_forms:write');
       const parsed = applicationFormDraftSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ error: 'Invalid application form definition', details: parsed.error.flatten() });
-      return reply.code(201).send({ data: await service.create(parsed.data as ApplicationFormDraftInput, actorId) });
+      return reply.code(201).send({ data: await service.create(parsed.data, actorId) });
     });
 
     app.post<{ Params: { formId: string } }>('/api/v1/admin/application-forms/:formId/activate', async (request, reply) => {
