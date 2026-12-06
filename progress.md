@@ -552,3 +552,13 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Reworked the closing Help Centre banner with a more prominent support action, restrained decorative detail and improved small-screen layout.
 - Preserved existing category content and navigation; no lending offers, rates, product eligibility or personalized financial recommendations were added.
 - Automated tests and browser visual verification remain deferred under the current design-first instruction; this increment is not runtime-verified.
+
+
+## 2026-12-06 — Staff customer-application review API increment
+
+- Added a permission-protected staff application queue and case-detail API under `/api/v1/admin/customer-applications`.
+- Added transactional staff status transitions for submitted, under-review and awaiting-document applications, with mandatory reason capture, row locking, conditional updates, application timeline events and audit-event writes.
+- Added strict request contracts, bounded queue pagination and domain tests for allowed transitions, invalid states, forged fields and reason requirements.
+- Registered the new routes in the Fastify server. Changes are isolated on `codex/loan-workflow-engine`; the default `main` branch has not been modified.
+- Validation: source and migration contracts were inspected against the current repository. Automated build, Vitest, static checks and MySQL integration checks have **not yet run** for this increment; pull-request CI is required before merge.
+- Limitations: this is a staff review API foundation, not a complete workflow builder, document collection/review system, underwriting engine, final loan approval, or live lending capability. Staff authorization depends on the configured RS256 issuer assigning `applications:read` and `applications:review`; maker-checker separation and jurisdictional approvals remain separate gates.
