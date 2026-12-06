@@ -18,6 +18,8 @@ const envSchema = z.object({
   CUSTOMER_PRIVACY_NOTICE_VERSION: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
   CUSTOMER_TERMS_OF_SERVICE_VERSION: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
   CUSTOMER_APPLICATION_DECLARATION_VERSION: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
+  DOCUMENT_STORAGE_ROOT: z.string().min(1).optional(),
+  DOCUMENT_SCANNER_COMMAND: z.string().min(1).default('clamdscan'),
   CORS_ORIGIN: z.string().url(),
 });
 
