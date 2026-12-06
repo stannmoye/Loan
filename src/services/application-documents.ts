@@ -249,7 +249,13 @@ export async function createCustomerDocumentDownloadGrant(
     [submissionId, requestId, applicationId, context.customerId],
   );
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available for download', 404);
-  return storage.createDownloadGrant(String(rows[0].storage_key), 300);
+  const grant = await storage.createDownloadGrant(String(rows[0].storage_key), 300);
+  await pool.execute(
+    `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+     VALUES (?, 'customer.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`,
+    [`customer:${context.customerId}`, submissionId, applicationId, requestId],
+  );
+  return grant;
 }
 
 export async function createStaffDocumentDownloadGrant(
@@ -266,5 +272,11 @@ export async function createStaffDocumentDownloadGrant(
     [submissionId, requestId, applicationId],
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available for staff review', 404);
-  return storage.createDownloadGrant(String(rows[0].storage_key), 300);
+  const grant = await storage.createDownloadGrant(String(rows[0].storage_key), 300);
+  await pool.execute(
+    `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+     VALUES (?, 'staff.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`,
+    [actorId, submissionId, applicationId, requestId],
+  );
+  return grant;
 }
