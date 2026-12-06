@@ -56,14 +56,23 @@ export async function createApplicationFormDraft(input: ApplicationFormDraftInpu
     await connection.rollback();
     throw error;
   } finally {
-    if (lockAcquired) await connection.query("SELECT RELEASE_LOCK('loan_platform_application_forms')");
-    connection.release();
+    try {
+      if (lockAcquired) await connection.query("SELECT RELEASE_LOCK('loan_platform_application_forms')");
+    } finally {
+      connection.release();
+    }
   }
 }
 
 export async function activateApplicationForm(formId: number, actorId: string) {
   const connection = await pool.getConnection();
+  let lockAcquired = false;
   try {
+    const [locks] = await connection.query<RowDataPacket[]>(
+      "SELECT GET_LOCK('loan_platform_application_forms', 10) AS acquired",
+    );
+    if (Number(locks[0]?.acquired) !== 1) throw new ApplicationFormAdminError('Application form version lock is busy; retry shortly', 503);
+    lockAcquired = true;
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
       'SELECT id, form_code, version_number, created_by, active FROM application_form_definitions WHERE id = ? FOR UPDATE',
@@ -93,6 +102,10 @@ export async function activateApplicationForm(formId: number, actorId: string) {
     await connection.rollback();
     throw error;
   } finally {
-    connection.release();
+    try {
+      if (lockAcquired) await connection.query("SELECT RELEASE_LOCK('loan_platform_application_forms')");
+    } finally {
+      connection.release();
+    }
   }
 }
