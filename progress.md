@@ -896,3 +896,23 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Exact source head `ee5b472` passed backend CI: TypeScript build, production API image, Compose validation, API startup/readiness smoke, 99 unit tests across 16 files, static checks, migrations 001–009, seed and MySQL 8.4 integration including active-case uniqueness and production-provider-result guard checks.
 - Portal CI passed on the same source head: type-check/build, customer interaction tests, deployment image build, Chromium desktop/mobile checks and QA artifact upload.
 - KYC case-management behavior is verified in the test environment only. Provider integration, customer evidence collection and actual identity verification remain unimplemented.
+
+
+## 2026-12-06 — Manual underwriting review foundation (CI pending)
+
+### Implemented
+- Added migration 010 for application-scoped underwriting cases, append-only case events and immutable recommendation revisions.
+- Added a database-enforced single-active-underwriting-case-per-application invariant.
+- Added dedicated underwriting:review queue/detail/open/transition/recommendation APIs with explicit lifecycle validation.
+- The case author cannot submit their own recommendation; the service enforces independent reviewer separation under a locked transaction.
+- Recommendations are limited to further_human_review, request_information, escalate or no_recommendation. They do not update application status and cannot approve or decline an application.
+- Added route/domain tests and MySQL integration assertions that the schema has no approval recommendation and enforces one active case.
+- Documented the API and remaining acceptance requirements in docs/MANUAL_UNDERWRITING_CONTRACT.md.
+
+### Safety boundaries
+- No credit score, automated risk assessment, credit bureau lookup, affordability decision, loan approval/decline, offer or funding action is implemented.
+- No synthetic or missing customer data is treated as evidence. Recommendations are explicitly nonbinding and require independent human review.
+
+### Verification
+- KYC-only source head ee5b472 passed backend CI (99 tests across 16 files, migrations 001–009, MySQL 8.4 integration) and full portal CI.
+- Manual underwriting source and migration changes are newer than that verified head. Exact-head backend/portal CI for migrations 010 and the underwriting tests is pending.
