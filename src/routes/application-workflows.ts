@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { applicationIdSchema } from '../domain/customer-loan-application.js';
+import { documentReviewSchema } from '../domain/application-document.js';
 import { applicationDocumentRequestSchema, applicationWorkflowTransitionSchema } from '../domain/application-workflow.js';
 import { requirePermission } from '../plugins/admin-auth.js';
 import {
@@ -9,12 +10,14 @@ import {
   requestApplicationDocuments,
   transitionApplication,
 } from '../services/application-workflows.js';
+import { reviewApplicationDocumentSubmission } from '../services/application-documents.js';
 
 export type ApplicationWorkflowRouteService = {
   listQueue: typeof listApplicationReviewQueue;
   getReview: typeof getApplicationReview;
   transition: typeof transitionApplication;
   requestDocuments: typeof requestApplicationDocuments;
+  reviewDocument: typeof reviewApplicationDocumentSubmission;
 };
 
 export type ApplicationWorkflowRouteOptions = {
@@ -28,6 +31,7 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
     getReview: getApplicationReview,
     transition: transitionApplication,
     requestDocuments: requestApplicationDocuments,
+    reviewDocument: reviewApplicationDocumentSubmission,
   };
   const authorize = options.authorize ?? requirePermission;
 
@@ -53,6 +57,17 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
       if (!id.success) return reply.code(400).send({ error: 'Invalid application identifier' });
       if (!body.success) return reply.code(400).send({ error: 'Invalid workflow transition', details: body.error.flatten() });
       return { data: await service.transition(id.data, actorId, body.data.toStatus, body.data.reason) };
+    });
+
+    app.post<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/review', async (request, reply) => {
+      const actorId = await authorize(request, 'applications:review');
+      const applicationId = applicationIdSchema.safeParse(request.params.applicationId);
+      const requestId = z.string().uuid().safeParse(request.params.requestId);
+      const submissionId = z.string().uuid().safeParse(request.params.submissionId);
+      const body = documentReviewSchema.safeParse(request.body);
+      if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
+      if (!body.success) return reply.code(400).send({ error: 'Invalid document review decision', details: body.error.flatten() });
+      return { data: await service.reviewDocument(applicationId.data, requestId.data, submissionId.data, actorId, body.data) };
     });
 
     app.post<{ Params: { applicationId: string } }>('/api/v1/admin/applications/:applicationId/document-requests', async (request, reply) => {
