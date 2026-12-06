@@ -482,7 +482,11 @@ export async function receiveCustomerDocumentUpload(
     await storage.storeUploadedBytes(String(row.storage_key), contentType, bytes);
   } catch (error) {
     if (error instanceof Error && 'statusCode' in error) throw error;
-    throw new ApplicationDocumentError(error instanceof Error ? error.message : 'Document could not be stored', 422);
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === 'ENOSPC' || code === 'EDQUOT') throw new ApplicationDocumentError('Server document storage has insufficient capacity', 507);
+    if (code === 'EACCES' || code === 'EROFS') throw new ApplicationDocumentError('Server document storage is not writable', 503);
+    if (code === 'EEXIST') throw new ApplicationDocumentError('This document upload has already been received', 409);
+    throw new ApplicationDocumentError('Document could not be stored', 422);
   }
   return { submissionId, receivedBytes: bytes.length, storedOnApplicationServer: true };
 }
