@@ -63,8 +63,8 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 27 | Credit scoring | NOT STARTED | No credit data/model service. |
 | 28 | Automated risk assessment | NOT STARTED | Product risk-review metadata is not customer assessment. |
 | 29 | Fraud detection | NOT STARTED | No fraud signals/cases/investigation. |
-| 30 | Manual underwriting | NOT STARTED | No underwriting workspace. |
-| 31 | Maker-checker approval | IN PROGRESS | Starter has maker-checker workflow for product publication and a static invariant check; full financial/underwriting sensitive-action separation and DB integration verification remain. |
+| 30 | Manual underwriting | IN PROGRESS | Migration 010 adds application-scoped manual underwriting cases, append-only case history and immutable recommendation revisions. Dedicated `underwriting:review` APIs provide queue, case detail, controlled review transitions and structured human recommendations. The case author cannot record their own recommendation. Recommendations are limited to further human review, request information, escalate or no recommendation; no approval/decline, score or funding action is exposed. Admin UI and exact-head CI for this increment remain pending. |
+| 31 | Maker-checker approval | IN PROGRESS | Product publication retains author/approver separation. Manual underwriting adds an independent reviewer check in the transactional service, immutable recommendation revisions and separate `underwriting:review` permission. No underwriting recommendation directly approves or declines a loan. Full sensitive-action separation, staff UI and database-level reviewer constraints remain pending. |
 | 32 | Customer risk profiles | NOT STARTED | No controlled customer risk profile. |
 
 ## E. Contracts and loan servicing
