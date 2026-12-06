@@ -862,3 +862,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Commit `3e1e887` passed backend CI: 95 tests across 15 files, TypeScript build, production API image, Docker Compose validation, API startup/readiness smoke, static checks, migrations 001–008, seed and MySQL 8.4 integration.
 - Portal CI passed on the same commit: type-check/build, customer portal interaction tests including live document-request upload, deployment image build, Chromium desktop/mobile browser checks and QA artifact upload.
 - The backend and portal checks are green for the current implementation. Production deployment is still gated on supplying the real encryption key, encrypted persistent server volume, ClamAV signature database, backup/restore proof, retention policy and identity-provider configuration.
+
+
+### Restore verification utility
+
+- Added `npm run jobs:verify-document-storage` and its production compiled command. It checks every uploaded encrypted object (including malware quarantine objects) against database MIME type, byte length and SHA-256 metadata, emits aggregate counts without customer identifiers and exits non-zero on missing or corrupted files.
+- Added quarantine-only read access for the maintenance verifier; quarantined documents remain inaccessible through customer/staff download routes.
