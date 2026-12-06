@@ -67,6 +67,8 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
       const requestId = z.string().uuid().safeParse(request.params.requestId);
       const submissionId = z.string().uuid().safeParse(request.params.submissionId);
       if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
+      reply.header('Cache-Control', 'no-store');
+      reply.header('Pragma', 'no-cache');
       return { data: await service.downloadDocument(applicationId.data, requestId.data, submissionId.data) };
     });
 
