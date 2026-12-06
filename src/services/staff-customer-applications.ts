@@ -53,8 +53,12 @@ export async function getStaffApplication(applicationId: string) {
             reviewed_by, reviewed_at, review_reason, created_at, updated_at
        FROM customer_application_document_requests
       WHERE application_id = ? ORDER BY created_at ASC, id ASC`, [applicationId]);
+  const [uploadedDocuments] = await pool.execute<RowDataPacket[]>(
+    `SELECT id, document_request_id, customer_id, original_filename, content_type, size_bytes, sha256, status, uploaded_at
+       FROM customer_application_document_uploads
+      WHERE application_id = ? ORDER BY uploaded_at ASC, id ASC`, [applicationId]);
   return { ...rows[0], product_terms_snapshot: parseJson(rows[0].product_terms_snapshot),
-    timeline: events.map(event => ({ ...event, metadata: parseJson(event.metadata_json) })), documents };
+    timeline: events.map(event => ({ ...event, metadata: parseJson(event.metadata_json) })), documents, uploadedDocuments };
 }
 
 export async function transitionStaffApplication(applicationId: string, staffId: string,
