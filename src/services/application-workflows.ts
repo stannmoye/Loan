@@ -99,7 +99,13 @@ export async function getApplicationReview(applicationId: string) {
     'SELECT id, document_code, title, instructions, required, status, due_at, requested_by, created_at FROM application_document_requests WHERE application_id = ? ORDER BY created_at, id',
     [applicationId],
   );
-  return { ...rows[0], transitions: events, documentRequests: documents };
+  const [submissions] = await pool.execute<RowDataPacket[]>(
+    `SELECT id, document_request_id, revision_number, original_filename, mime_type, size_bytes,
+            upload_status, scan_status, review_status, uploaded_at, reviewed_at, review_reason
+       FROM application_document_submissions WHERE application_id = ? ORDER BY document_request_id, revision_number`,
+    [applicationId],
+  );
+  return { ...rows[0], transitions: events, documentRequests: documents, documentSubmissions: submissions };
 }
 
 export async function transitionApplication(
@@ -190,9 +196,19 @@ export async function requestApplicationDocuments(
 
 export async function listCustomerDocumentRequests(customerId: string, applicationId: string) {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT id, document_code, title, instructions, required, status, due_at, created_at
-       FROM application_document_requests WHERE customer_id = ? AND application_id = ?
-      ORDER BY created_at, id`,
+    `SELECT r.id, r.document_code, r.title, r.instructions, r.required, r.status, r.due_at, r.created_at,
+            s.id AS latest_submission_id, s.revision_number AS latest_revision_number,
+            s.upload_status AS latest_upload_status, s.scan_status AS latest_scan_status,
+            s.review_status AS latest_review_status, s.uploaded_at AS latest_uploaded_at
+       FROM application_document_requests r
+       LEFT JOIN application_document_submissions s
+         ON s.document_request_id = r.id
+        AND s.revision_number = (
+          SELECT MAX(s2.revision_number) FROM application_document_submissions s2
+           WHERE s2.document_request_id = r.id
+        )
+      WHERE r.customer_id = ? AND r.application_id = ?
+      ORDER BY r.created_at, r.id`,
     [customerId, applicationId],
   );
   return rows.map((row) => ({ ...row, required: Boolean(row.required) }));
