@@ -65,10 +65,14 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
   const service = overrides.service ?? makeService();
   const applicationService = overrides.applicationService ?? ({
     create: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'draft' })),
-    get: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'draft', timeline: [] })),
+    get: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'awaiting_documents', timeline: [], documents: [{ id: 'f48d7f98-4da7-4550-a1a3-38c32ed5b4e6', document_type: 'proof_of_address', title: 'Recent proof of address', status: 'requested' }] })),
     list: vi.fn(async () => []),
     submit: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'submitted' })),
     withdraw: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'withdrawn' })),
+    uploadDocument: vi.fn(async (_context: unknown, applicationId: string, documentRequestId: string, filename: string, contentType: string, bytes: Buffer) => ({
+      id: 'd48d7f98-4da7-4550-a1a3-38c32ed5b4e6', applicationId, documentRequestId,
+      filename, contentType, sizeBytes: bytes.length, status: 'quarantined',
+    })),
   } as unknown as CustomerApplicationRouteService);
   const options: CustomerAccountRouteOptions = {
     tokenConfig: {
@@ -90,6 +94,8 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
     }),
     service,
     applicationService,
+    documentStorageDirectory: '/srv/loan-private-documents',
+    documentEncryptionKeyHex: '5b'.repeat(32),
     ...overrides,
   };
   return { options, service };
@@ -327,6 +333,58 @@ describe('customer account API route contracts', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(options.applicationService?.create).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+
+  it('returns document requests for the authenticated customer application', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const applicationId = 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/customer/me/applications/${applicationId}`,
+      headers: { authorization: 'Bearer valid-customer-test-token' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.documents).toMatchObject([
+      { document_type: 'proof_of_address', title: 'Recent proof of address', status: 'requested' },
+    ]);
+    expect(options.applicationService?.get).toHaveBeenCalledWith(customerContext, applicationId);
+    await app.close();
+  });
+
+  it('uploads document bytes only through the authenticated customer context and keeps the result quarantined', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const applicationId = 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const documentRequestId = 'f48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const bytes = Buffer.from('%PDF-1.7 test document');
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/customer/me/applications/${applicationId}/documents/${documentRequestId}`,
+      headers: { authorization: 'Bearer valid-customer-test-token', 'content-type': 'application/octet-stream',
+        'x-document-filename': 'proof.pdf', 'x-document-content-type': 'application/pdf' },
+      payload: bytes,
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data).toMatchObject({ status: 'quarantined', filename: 'proof.pdf' });
+    expect(options.applicationService?.uploadDocument).toHaveBeenCalledWith(
+      customerContext, applicationId, documentRequestId, 'proof.pdf', 'application/pdf', bytes, '/srv/loan-private-documents', '5b'.repeat(32));
+    await app.close();
+  });
+
+  it('fails closed when private document storage is not configured', async () => {
+    const { options } = makeOptions({ documentStorageDirectory: null, documentEncryptionKeyHex: null });
+    const app = await createApp(options);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/documents/f48d7f98-4da7-4550-a1a3-38c32ed5b4e6',
+      headers: { authorization: 'Bearer valid-customer-test-token', 'content-type': 'application/octet-stream',
+        'x-document-filename': 'proof.pdf', 'x-document-content-type': 'application/pdf' },
+      payload: Buffer.from('%PDF-1.7 test document'),
+    });
+    expect(response.statusCode).toBe(503);
     await app.close();
   });
 

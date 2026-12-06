@@ -1,3 +1,28 @@
+## 2026-12-06 — Encrypted customer document submission (backend and portal CI passed)
+
+### Implemented on `codex/loan-workflow-engine`
+
+- Added migration 007 for customer application document uploads, metadata, hashes, ownership and quarantine state. Composite foreign keys bind every upload to the same customer, application and requested document.
+- Added authenticated binary uploads for PDF, JPEG and PNG, with signature checks, safe filenames, a 10 MiB per-file limit, five attempts per request and a 50 MiB total per application.
+- Files are encrypted at rest with AES-256-GCM using a separate `CUSTOMER_DOCUMENT_ENCRYPTION_KEY_HEX`; customer/application/request identifiers are authenticated as additional data.
+- Encrypted files are stored under opaque UUID names in a configured private absolute server directory, with restrictive permissions and no public download route. Failed database writes attempt to remove partial files.
+- Customer and staff application detail return upload metadata without exposing storage paths. The customer portal has an authenticated file picker and shows that quarantined uploads are not verified.
+- Updated `.env.example`, README, feature register and implementation notes.
+
+### Required deployment configuration and limits
+
+- Set `CUSTOMER_DOCUMENT_STORAGE_DIR` to a persistent private server-mounted directory outside the public web root.
+- Set a separate random 32-byte `CUSTOMER_DOCUMENT_ENCRYPTION_KEY_HEX` in the secret manager and back it up securely. Neither value is configured by default; uploads fail closed until both are set.
+- No malware scanner, staff file retrieval/review, retention cleanup, encryption-key rotation or orphan-file reconciliation is implemented. Quarantined evidence is not verified KYC and cannot trigger lending decisions.
+
+### Verification
+
+- Stage 1 CI passed on exact backend commit `d5870c3f36832e509d8b7146fa2e1aba4603c261`: TypeScript build, API startup, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests. [Run 47646117539](https://github.com/stannmoye/Loan/actions/runs/47646117539).
+- Portal CI passed on the same commit: frontend type-check/build, interaction tests, deployment image build, Chromium desktop/mobile browser checks and browser QA artifact upload. [Run 47646117522](https://github.com/stannmoye/Loan/actions/runs/47646117522).
+- PR #4 remains open and unmerged. The production identity provider and persistent storage volume are not configured.
+
+---
+
 # Project Progress
 
 ## 2026-11-20 — Customer application tracking integration increment (CI pending)
@@ -552,3 +577,59 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Reworked the closing Help Centre banner with a more prominent support action, restrained decorative detail and improved small-screen layout.
 - Preserved existing category content and navigation; no lending offers, rates, product eligibility or personalized financial recommendations were added.
 - Automated tests and browser visual verification remain deferred under the current design-first instruction; this increment is not runtime-verified.
+
+
+## 2026-12-06 — Staff customer-application review API increment
+
+- Added a permission-protected staff application queue and case-detail API under `/api/v1/admin/customer-applications`.
+- Added transactional staff status transitions for submitted, under-review and awaiting-document applications, with mandatory reason capture, row locking, conditional updates, application timeline events and audit-event writes.
+- Added strict request contracts, bounded queue pagination and domain tests for allowed transitions, invalid states, forged fields and reason requirements.
+- Registered the new routes in the Fastify server. Changes are isolated on `codex/loan-workflow-engine`; the default `main` branch has not been modified.
+- Validation: source and migration contracts were inspected against the current repository. Automated build, Vitest, static checks and MySQL integration checks have **not yet run** for this increment; pull-request CI is required before merge.
+- Limitations: this is a staff review API foundation, not a complete workflow builder, document collection/review system, underwriting engine, final loan approval, or live lending capability. Staff authorization depends on the configured RS256 issuer assigning `applications:read` and `applications:review`; maker-checker separation and jurisdictional approvals remain separate gates.
+
+
+## 2026-12-06 — Staff application review route hardening (exact-head CI pending)
+
+- Refactored the staff application route registration into an injectable route factory. Production continues to use the RS256 permission verifier; tests can inject a controlled authorizer and service without weakening production authorization.
+- Added Fastify injection tests for read permission, denied review permission, invalid UUIDs, bounded queue parameters, validated transition reasons, and rejection of forged staff identity fields.
+- The earlier branch head `1033feb06df57dcd737c58ad2f75b57d7801d3e6` passed GitHub Actions Stage 1 CI run [47641109531](https://github.com/stannmoye/Loan/actions/runs/47641109531), including the TypeScript build, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests.
+- That successful run predates the route-factory and route-test commits. Exact-head CI for the new changes is therefore pending; do not treat the previous green run as validation of this revision.
+- Scope remains limited to the staff application review API foundation. Secure document lifecycle, configurable workflow definitions, KYC, underwriting and customer-facing live status integration remain open.
+
+
+## 2026-12-06 — Staff application review verification expansion
+
+- The exact head `c278883eb904b306611ddf6aa8070ee7791b45c7` passed GitHub Actions Stage 1 CI run [47641433116](https://github.com/stannmoye/Loan/actions/runs/47641433116) after the injectable staff-route refactor and Fastify authorization/validation tests were added.
+- Extended the MySQL 8.4 integration suite to create a synthetic customer application, persist its submission and staff-review timeline events, update its state, link the staff action to the general audit table, and reject a timeline event whose customer does not own the application.
+- The new MySQL integration increment is committed as `b10ddec1319a37f550a66235f4d50ddbd45b619a`. Its exact-head CI run is pending; the earlier green run does not include this new integration test.
+- No production customer data is used by the new integration coverage; its records are synthetic and transactionally rolled back.
+
+
+## 2026-12-06 — Structured application document-request workflow foundation
+
+- Added migration `006_customer_application_document_requests.sql` for customer-owned, staff-requested evidence requirements with constrained lifecycle states, request/review metadata and composite application/customer ownership enforcement.
+- Added strict document-request input validation and a permission-protected staff endpoint: `POST /api/v1/admin/customer-applications/:applicationId/document-requests`.
+- Added a transactional service that locks the application, permits requests only during submitted/under-review/awaiting-documents states, creates the requirement, moves the application to `awaiting_documents`, and writes both application timeline and general audit events.
+- Staff application detail now includes structured document requests.
+- Added Fastify route tests and MySQL 8.4 integration coverage for request validation, authenticated staff attribution, document ownership and application status/timeline changes.
+- CI runs for the document-request commits are in progress; no green result is claimed until the latest branch head completes.
+- Important boundary: this is the structured request/metadata foundation only. Binary uploads, malware scanning, object storage, signed URLs, authenticity checks, staff document review and customer resubmission are not yet implemented or enabled.
+
+
+## 2026-12-06 — Customer visibility for requested application evidence
+
+- Customer application detail now returns document requests filtered by both application ID and the verified customer ID. Staff case detail returns the same request records for reviewers.
+- The customer portal API types now model document-request status, instructions and timestamps. The live application-detail view displays requested evidence requirements and explicitly states that secure upload/resubmission is not yet enabled.
+- Added backend route and portal API/component tests for customer-scoped visibility and rendering of requested evidence.
+- The corrected backend Stage 1 CI passed on `de887ff67bc2a6d7ab22f21d2ea17416c486c44c` (run [47642044078](https://github.com/stannmoye/Loan/actions/runs/47642044078)), including migration 006 and MySQL application/document ownership integration coverage.
+- Portal CI for the customer-facing evidence display and the exact latest combined branch head is still running. Do not treat the prior backend green run as verification of the later customer-route/UI test commits.
+- The portal still does not accept file uploads. This work surfaces actual staff-created requirements only when a trusted application API is configured; sample/preview mode remains separate.
+
+
+## 2026-12-06 — Document request and customer visibility CI acceptance
+
+- Latest implementation head `2ed1045f44f98a5325909f18880e5b9bd039945f` passed backend Stage 1 CI run [47642192211](https://github.com/stannmoye/Loan/actions/runs/47642192211): TypeScript build, API startup smoke test, Vitest, static checks, all migrations including 006, seed and MySQL 8.4 integration.
+- The same exact head passed Portal CI run [47642192162](https://github.com/stannmoye/Loan/actions/runs/47642192162): frontend type-check/build, interaction tests, deployment image build and desktop/mobile Playwright checks. Browser QA artifacts were uploaded by the workflow.
+- These checks verify the code in the test environment only. No production identity provider, object storage, malware scanning, KYC provider, lending corridor, loan disbursement, payment rail or production deployment has been configured.
+- PR #4 remains open and unmerged; all changes remain isolated on `codex/loan-workflow-engine`.

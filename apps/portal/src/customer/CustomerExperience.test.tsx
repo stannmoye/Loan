@@ -100,6 +100,12 @@ describe("CustomerExperience", () => {
         event_type: "customer.application.submitted", from_status: "draft",
         to_status: "submitted", created_at: "2026-11-20T09:00:00.000Z",
       }],
+      documents: [{
+        id: "document-request-1", document_type: "proof_of_address",
+        title: "Recent proof of address", instructions: "Upload a recent utility bill.",
+        status: "requested", requested_at: "2026-11-20T09:00:00.000Z",
+        reviewed_at: null, review_reason: null,
+      }],
     };
     const api: CustomerApplicationApi = {
       listApplications: vi.fn(async () => [record]),
@@ -114,9 +120,62 @@ describe("CustomerExperience", () => {
     expect(screen.getByText("NGN 1250.00")).toBeInTheDocument();
     expect(screen.getAllByText("Submitted").length).toBeGreaterThan(0);
     expect(screen.getByText(/customer application submitted/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Information requested" })).toBeInTheDocument();
+    expect(screen.getByText("Recent proof of address")).toBeInTheDocument();
+    expect(screen.getByText(/secure uploads are unavailable/i)).toBeInTheDocument();
     expect(api.listApplications).toHaveBeenCalledTimes(1);
     expect(api.getApplication).toHaveBeenCalledWith(record.id);
     expect(screen.queryByText(/illustrative preview/i)).not.toBeInTheDocument();
+  });
+
+  it("uploads a requested document from an authenticated application detail and shows quarantine status", async () => {
+    const record: CustomerApplication = {
+      id: "application-doc-upload", status: "awaiting_documents", requested_amount: "1250.00",
+      currency_code: "NGN", requested_duration_days: 180,
+      product_terms_snapshot: {
+        productId: 1, productCode: "PERSONAL-01", productName: "Personal finance",
+        productVersionId: 2, versionNumber: 2, currencyCode: "NGN",
+        minimumAmount: "1000.00", maximumAmount: "500000.00",
+        minimumDurationDays: 30, maximumDurationDays: 365, interestModel: "fixed",
+        annualInterestRateBps: 1200, repaymentFrequency: "monthly",
+        requiresCollateral: false, requiresGuarantor: false, riskReviewRequired: true,
+        effectiveFrom: null, effectiveUntil: null,
+      },
+      submitted_at: "2026-11-20T09:00:00.000Z", created_at: "2026-11-20T08:00:00.000Z",
+      updated_at: "2026-11-20T09:00:00.000Z", timeline: [],
+      documents: [{
+        id: "request-doc-1", document_type: "proof_of_address", title: "Recent proof of address",
+        instructions: "Upload a recent utility bill.", status: "requested",
+        requested_at: "2026-11-20T09:00:00.000Z", reviewed_at: null, review_reason: null,
+      }],
+      uploadedDocuments: [],
+    };
+    const uploaded: CustomerApplication = {
+      ...record,
+      documents: [{ ...record.documents![0]!, status: "submitted" }],
+      uploadedDocuments: [{
+        id: "upload-1", document_request_id: "request-doc-1", original_filename: "proof.pdf",
+        content_type: "application/pdf", size_bytes: 22, sha256: "a".repeat(64),
+        status: "quarantined", uploaded_at: "2026-11-20T10:00:00.000Z",
+      }],
+    };
+    const api: CustomerApplicationApi = {
+      listApplications: vi.fn(async () => [record]),
+      getApplication: vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(uploaded),
+      submitApplication: vi.fn(),
+      withdrawApplication: vi.fn(),
+      uploadDocument: vi.fn(async () => ({
+        id: "upload-1", documentRequestId: "request-doc-1", status: "quarantined" as const,
+        filename: "proof.pdf", contentType: "application/pdf", sizeBytes: 22, sha256: "a".repeat(64),
+      })),
+    };
+    render(<CustomerExperience section="applications" onSectionChange={onSectionChange} onNotice={onNotice} applicationApi={api} />);
+    const input = await screen.findByLabelText("Upload Recent proof of address");
+    const file = new File(["%PDF-1.7 synthetic upload"], "proof.pdf", { type: "application/pdf" });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledWith(record.id, "request-doc-1", file));
+    expect(await screen.findByText(/security checks pending — not verified/i)).toBeInTheDocument();
+    expect(screen.getByText(/has not yet been verified/i)).toBeInTheDocument();
   });
 
   it("withdraws an eligible application and refreshes the persisted status", async () => {

@@ -1,13 +1,13 @@
 # Feature Status and Evidence Register
 
-**As of:** 2026-11-19  
+**As of:** 2026-12-06  
 **Rule:** This is a delivery register, not a feature promise. Change a state only when concrete implementation and test/provider evidence support it. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for definitions and stage gates.
 
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 39
-- `IN PROGRESS`: 21
+- `NOT STARTED`: 38
+- `IN PROGRESS`: 22
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -45,13 +45,13 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 17 | Digital loan applications | NOT STARTED | No application domain identified. |
+| 17 | Digital loan applications | IN PROGRESS | Customer application API, exact-decimal request validation, published product/country/currency eligibility checks, immutable product-term snapshot, customer ownership filtering, submission/withdrawal and event history exist; staff review integration is now being added. Dynamic forms, complete workflow configuration and end-to-end acceptance remain. |
 | 18 | Dynamic application forms | NOT STARTED | No versioned form builder. |
 | 19 | Application tracking | IN PROGRESS | Customer portal includes a synthetic sample journey and staged timeline with direct navigation. No authoritative application domain, workflow API, event history or authenticated customer tracking exists. |
 | 20 | Configurable workflow stages | NOT STARTED | Product approval workflow is not a general application workflow builder. |
 | 21 | Customer-specific workflows | NOT STARTED | No per-customer workflow instance. |
-| 22 | Document collection and resubmission | NOT STARTED | No secure document lifecycle. |
-| 23 | Application verification and review | NOT STARTED | No application review/verification workspace. |
+| 22 | Document collection and resubmission | IN PROGRESS | Structured staff document requests and authenticated customer uploads are implemented. Migration 007 stores upload metadata, content hashes, ownership links and quarantine status; accepted PDF/JPEG/PNG signatures are encrypted with AES-256-GCM using a separate configured document key, then written to a private absolute server storage directory with restrictive file permissions. Authenticated context is used as AEAD additional data. Customer and staff case details expose upload metadata without exposing storage paths. Uploads remain quarantined: malware scanning, controlled staff file retrieval/review and rejection workflow are not implemented. The live application detail supports a typed upload client and file picker only when an authenticated application API adapter is explicitly supplied; the default preview remains disconnected. Upload limits are 10 MiB per file, five attempts per request and 50 MiB per application. |
+| 23 | Application verification and review | IN PROGRESS | Permission-protected staff queue/detail/transition API added on `codex/loan-workflow-engine`; transitions require reasons and write transactional application timeline and audit events. Domain tests and Fastify route tests cover permission enforcement, validation and forged actor fields. The route-test refactor passed Stage 1 CI run [47641433116](https://github.com/stannmoye/Loan/actions/runs/47641433116). MySQL integration coverage has now been extended for application ownership, staff review history and audit linkage; exact-head CI for that latest addition is pending. Structured document requests and quarantined customer upload metadata are included in staff case detail; malware scanning, controlled file retrieval/review and full admin UI remain. |
 | 24 | Application decisions and appeals | NOT STARTED | Product approval decisions do not implement customer application decisions/appeals. |
 
 ## D. KYC, credit and risk
@@ -113,9 +113,13 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 57 | AI-assisted administration | NOT STARTED | No AI assist; future use must be bounded, auditable, and non-decisional for high-impact lending. |
 | 58 | API and partner integrations | IN PROGRESS | Versioned Fastify REST `/api/v1` product routes exist in Stage 1 starter; partner API contracts, adapters, auth coverage and monitoring remain. |
 | 59 | Security, privacy and disaster recovery | IN PROGRESS | Starter includes selected API hardening and RS256 checks; end-to-end privacy, encryption, retention, backup/recovery and security evidence absent. |
-| 60 | Testing, deployment and monitoring | IN PROGRESS | Root TypeScript/Vitest/static and MySQL 8.4 CI are rerun for every Stage 2 identity increment. The latest revision adds migration 004 and case-sensitive identity integration checks; its exact-head CI is pending. Production monitoring, key custody, performance, rollback and restore evidence remain. |
+| 60 | Testing, deployment and monitoring | IN PROGRESS | Root TypeScript/Vitest/static and MySQL 8.4 CI are rerun for every Stage 2 identity increment. The latest application/document increment adds migration 007 and quarantined upload metadata/ownership integration checks; its exact-head CI is pending. Production monitoring, key custody, performance, rollback and restore evidence remain. |
 
 ## Evidence updates
+
+| 2026-12-06 | Staff review and structured document-request workflow, exact head `2ed1045f44f98a5325909f18880e5b9bd039945f` | PASS: Stage 1 CI [47642192211](https://github.com/stannmoye/Loan/actions/runs/47642192211) passed backend build, Vitest, static checks, migration 006, seed and MySQL 8.4 integration. Portal CI [47642192162](https://github.com/stannmoye/Loan/actions/runs/47642192162) passed frontend build, interaction tests, deployment image build and desktop/mobile Playwright checks. Production integrations remain unconfigured. |
+
+| 2026-12-06 | Staff application review API branch head `1033feb06df57dcd737c58ad2f75b57d7801d3e6` | PASS: GitHub Actions Stage 1 CI run [47641109531](https://github.com/stannmoye/Loan/actions/runs/47641109531) completed build, unit tests, static checks, MySQL 8.4 migrations, seed and integration. This run predates the subsequent route-factory and route-test commits; exact-head CI is pending. |
 
 | Date | Evidence | Outcome |
 |---|---|---|
@@ -134,3 +138,8 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | 2026-11-19 | Stage 2 customer identity and account foundation on PR #1 | IN PROGRESS: customer onboarding/profile/session APIs, provider-specific RS256 token validation, encrypted profile storage, versioned consent records, local session revocation and security/audit events added. External identity provider and production configuration are intentionally absent. |
 | 2026-11-19 | Customer identity hardening | IN PROGRESS: required `iat`, five-second clock tolerance and 15-minute maximum token lifetime added; profile/consent APIs tested; audit metadata no longer stores provider issuer; MySQL migration 004 enforces case-sensitive issuer/subject identifiers. The exact-head migration/integration CI is still running and must pass before verification evidence is upgraded. |
+
+
+| 2026-12-06 | Staff customer-application review API on `codex/loan-workflow-engine` | IMPLEMENTED, CI VERIFIED ON TEST INFRASTRUCTURE: permission-protected queue/detail routes, constrained staff transitions, reason capture, transactional status/audit writes and domain/route tests. Stage 1 CI run 47646117539 passed backend build, Vitest, static checks, MySQL 8.4 migrations, seed and integration. This is test-environment verification only; no live staff identity provider or production workflow is configured. |
+
+| 2026-12-06 | Encrypted customer document upload foundation, exact backend head `d5870c3f36832e509d8b7146fa2e1aba4603c261` | PASS: Stage 1 CI [47646117539](https://github.com/stannmoye/Loan/actions/runs/47646117539) completed TypeScript build, API startup, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests. Portal CI [47646117522](https://github.com/stannmoye/Loan/actions/runs/47646117522) passed frontend build, interaction tests, deployment image build and Chromium desktop/mobile browser checks; browser QA artifacts were uploaded. Production identity, storage volume and malware scanning remain unconfigured. |

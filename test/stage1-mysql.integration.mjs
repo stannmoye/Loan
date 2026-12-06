@@ -138,6 +138,148 @@ try {
       'a duplicate accepted consent document version',
     );
 
+    const applicationId = randomUUID();
+    await db.execute(
+      `INSERT INTO customer_loan_applications
+        (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version, submitted_at)
+       VALUES (?, ?, ?, ?, 'submitted', 250.0000, 'USD', 90, ?, 'ci-declaration-v1', CURRENT_TIMESTAMP(6))`,
+      [applicationId, customerId, productId, version.id, JSON.stringify({ versionNumber: 1, interestModel: 'fixed' })],
+    );
+    await db.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'customer', ?, 'customer.application.submitted', 'draft', 'submitted', JSON_OBJECT('source','integration-test'))`,
+      [applicationId, customerId, 'ci-customer:' + customerId],
+    );
+    await db.execute(
+      `UPDATE customer_loan_applications SET status = 'under_review'
+        WHERE id = ? AND customer_id = ? AND status = 'submitted'`,
+      [applicationId, customerId],
+    );
+    await db.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'staff', 'ci-staff-reviewer', 'staff.application.status_changed', 'submitted', 'under_review', JSON_OBJECT('reason','CI review'))`,
+      [applicationId, customerId],
+    );
+    await db.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES ('ci-staff-reviewer', 'staff.application.status_changed', 'customer_loan_application', ?, JSON_OBJECT('fromStatus','submitted','toStatus','under_review'))`,
+      [applicationId],
+    );
+    const documentRequestId = randomUUID();
+    await db.execute(
+      `INSERT INTO customer_application_document_requests
+        (id, application_id, customer_id, document_type, title, instructions, requested_by)
+       VALUES (?, ?, ?, 'proof_of_address', 'Recent proof of address',
+         'Upload a recent utility bill or bank statement.', 'ci-staff-reviewer')`,
+      [documentRequestId, applicationId, customerId],
+    );
+    await db.execute(
+      `UPDATE customer_loan_applications SET status = 'awaiting_documents'
+        WHERE id = ? AND customer_id = ? AND status = 'under_review'`,
+      [applicationId, customerId],
+    );
+    const uploadedBytes = Buffer.from('%PDF-1.7 synthetic document upload fixture');
+    const uploadId = randomUUID();
+    const uploadHash = createHash('sha256').update(uploadedBytes).digest('hex');
+    await db.execute(
+      `INSERT INTO customer_application_document_uploads
+        (id, document_request_id, application_id, customer_id, storage_key, original_filename,
+         content_type, size_bytes, sha256)
+       VALUES (?, ?, ?, ?, ?, 'proof-of-address.pdf', 'application/pdf', ?, ?)`,
+      [uploadId, documentRequestId, applicationId, customerId,
+        customerId + '/' + applicationId + '/' + uploadId + '.quarantine', uploadedBytes.length, uploadHash],
+    );
+    const [[upload]] = await db.query(
+      'SELECT status, sha256, size_bytes, storage_format FROM customer_application_document_uploads WHERE id = ?',
+      [uploadId],
+    );
+    assert.equal(upload.status, 'quarantined', 'uploaded evidence must remain quarantined until scanning/review accepts it');
+    assert.equal(upload.storage_format, 'aes-256-gcm-v1', 'encrypted document storage format must be recorded');
+    assert.equal(upload.sha256, uploadHash, 'document content hash must be persisted');
+    assert.equal(Number(upload.size_bytes), uploadedBytes.length, 'document byte length must be persisted');
+    const secondApplicationId = randomUUID();
+    await db.execute(
+      `INSERT INTO customer_loan_applications
+        (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version)
+       VALUES (?, ?, ?, ?, 'awaiting_documents', 300.0000, 'USD', 90, ?, 'ci-declaration-v1')`,
+      [secondApplicationId, customerId, productId, version.id, JSON.stringify({ versionNumber: 1 })],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_application_document_uploads
+          (id, document_request_id, application_id, customer_id, storage_key, original_filename,
+           content_type, size_bytes, sha256)
+         VALUES (?, ?, ?, ?, ?, 'cross-request.pdf', 'application/pdf', 24, ?)`,
+        [randomUUID(), documentRequestId, secondApplicationId, customerId,
+          customerId + '/' + secondApplicationId + '/cross-request.quarantine', uploadHash],
+      ),
+      'a document upload linked to a request from a different application',
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_application_document_uploads
+          (id, document_request_id, application_id, customer_id, storage_key, original_filename,
+           content_type, size_bytes, sha256)
+         VALUES (?, ?, ?, ?, ?, 'wrong-owner.pdf', 'application/pdf', 24, ?)`,
+        [randomUUID(), documentRequestId, applicationId, randomUUID(),
+          'wrong-owner/' + randomUUID() + '/wrong-owner.quarantine', uploadHash],
+      ),
+      'a document upload associated with a different application owner',
+    );
+    await db.execute(
+      "UPDATE customer_application_document_requests SET status = 'submitted' WHERE id = ? AND application_id = ? AND customer_id = ?",
+      [documentRequestId, applicationId, customerId],
+    );
+    await db.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'staff', 'ci-staff-reviewer', 'staff.application.document_requested',
+         'under_review', 'awaiting_documents', JSON_OBJECT('documentRequestId',?))`,
+      [applicationId, customerId, documentRequestId],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_application_document_requests
+          (id, application_id, customer_id, document_type, title, instructions, requested_by)
+         VALUES (?, ?, ?, 'identity_document', 'Identity document', 'Upload a government ID.', 'ci-staff-reviewer')`,
+        [randomUUID(), applicationId, randomUUID()],
+      ),
+      'a document request associated with a different customer',
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_loan_application_events
+          (application_id, customer_id, actor_type, actor_id, event_type, metadata_json)
+         VALUES (?, ?, 'staff', 'ci-staff-reviewer', 'staff.application.invalid_owner', JSON_OBJECT('test',TRUE))`,
+        [applicationId, randomUUID()],
+      ),
+      'an application timeline event associated with a different customer',
+    );
+    const [[{ applicationStatus }]] = await db.query(
+      'SELECT status AS applicationStatus FROM customer_loan_applications WHERE id = ? AND customer_id = ?',
+      [applicationId, customerId],
+    );
+    const [[{ applicationEventCount }]] = await db.query(
+      'SELECT COUNT(*) AS applicationEventCount FROM customer_loan_application_events WHERE application_id = ? AND customer_id = ?',
+      [applicationId, customerId],
+    );
+    const [[{ documentRequestCount }]] = await db.query(
+      'SELECT COUNT(*) AS documentRequestCount FROM customer_application_document_requests WHERE application_id = ? AND customer_id = ?',
+      [applicationId, customerId],
+    );
+    const [[{ applicationAuditCount }]] = await db.query(
+      "SELECT COUNT(*) AS applicationAuditCount FROM audit_events WHERE actor_id = 'ci-staff-reviewer' AND entity_id = ?",
+      [applicationId],
+    );
+    assert.equal(applicationStatus, 'awaiting_documents', 'document requests must move the application to awaiting documents');
+    assert.equal(Number(applicationEventCount), 3, 'customer submission, staff review and document request must be retained in application history');
+    assert.equal(Number(documentRequestCount), 1, 'structured document request must be stored for its owning application');
+    assert.equal(Number(applicationAuditCount), 1, 'staff review must create a matching audit event');
+
     await db.execute(
       "INSERT INTO customer_security_events (customer_id, event_type, metadata_json) VALUES (?, 'customer.test.onboarding', JSON_OBJECT('source','integration-test'))",
       [customerId],
@@ -179,7 +321,7 @@ try {
     throw error;
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history and security events.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history, security events, customer application ownership, staff review timeline, document request ownership, quarantined upload metadata and audit linkage.');
 } finally {
   await db.end();
 }

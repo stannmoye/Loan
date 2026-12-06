@@ -75,6 +75,28 @@ export type CustomerApplicationEvent = {
   created_at: string;
 };
 
+export type CustomerApplicationDocumentRequest = {
+  id: string;
+  document_type: string;
+  title: string;
+  instructions: string;
+  status: "requested" | "submitted" | "accepted" | "rejected" | "waived";
+  requested_at: string;
+  reviewed_at: string | null;
+  review_reason: string | null;
+};
+
+export type CustomerApplicationDocumentUpload = {
+  id: string;
+  document_request_id: string;
+  original_filename: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  status: "quarantined" | "accepted" | "rejected";
+  uploaded_at: string;
+};
+
 export type CustomerApplication = {
   id: string;
   status: CustomerApplicationStatus;
@@ -86,6 +108,8 @@ export type CustomerApplication = {
   created_at: string;
   updated_at: string;
   timeline?: CustomerApplicationEvent[];
+  documents?: CustomerApplicationDocumentRequest[];
+  uploadedDocuments?: CustomerApplicationDocumentUpload[];
 };
 
 export type CustomerApplicationApi = {
@@ -93,6 +117,10 @@ export type CustomerApplicationApi = {
   getApplication(applicationId: string): Promise<CustomerApplication>;
   submitApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
   withdrawApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
+  uploadDocument?(applicationId: string, documentRequestId: string, file: File): Promise<{
+    id: string; documentRequestId: string; status: "quarantined"; filename: string;
+    contentType: string; sizeBytes: number; sha256: string;
+  }>;
 };
 
 export class CustomerApiError extends Error {
@@ -193,6 +221,45 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
     return (payload as ApiEnvelope<T>).data;
   }
 
+
+  async function uploadDocument(applicationId: string, documentRequestId: string, file: File) {
+    let token: string | null;
+    try { token = await options.getAccessToken(); }
+    catch { throw new CustomerApiError("Customer session could not be verified", 503); }
+    if (!token || token.trim() !== token || /\\s/.test(token)) {
+      throw new CustomerApiError("A signed-in customer session is required", 401);
+    }
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/octet-stream",
+      "X-Document-Filename": file.name,
+      "X-Document-Content-Type": file.type,
+    };
+    let response: Response;
+    try {
+      response = await fetchImpl(baseUrl + "/api/v1/customer/me/applications/" +
+        encodeURIComponent(applicationId) + "/documents/" + encodeURIComponent(documentRequestId), {
+        method: "POST", headers, body: file, credentials: "omit", cache: "no-store", redirect: "error",
+      });
+    } catch {
+      throw new CustomerApiError("Customer document service could not be reached", 503);
+    }
+    let payload: unknown;
+    try { payload = await response.json(); } catch { payload = null; }
+    if (!response.ok) {
+      const message = isRecord(payload) && typeof payload.error === "string" ? payload.error : "Customer document upload failed";
+      throw new CustomerApiError(message, response.status);
+    }
+    if (!isRecord(payload) || !("data" in payload)) {
+      throw new CustomerApiError("Customer document service returned an invalid response", 502);
+    }
+    return (payload as ApiEnvelope<{
+      id: string; documentRequestId: string; status: "quarantined"; filename: string;
+      contentType: string; sizeBytes: number; sha256: string;
+    }>).data;
+  }
+
   return {
     onboard(input: CustomerOnboardingInput) {
       return request<{ customerId: string; created: boolean; onboardingStatus: "completed" }>(
@@ -233,6 +300,7 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
         "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/withdraw", "POST",
       );
     },
+    uploadDocument,
     logout() {
       return request<{ loggedOut: boolean }>("/api/v1/customer/auth/logout", "POST");
     },
