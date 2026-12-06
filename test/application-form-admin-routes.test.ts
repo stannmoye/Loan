@@ -1,6 +1,7 @@
 import Fastify, { type FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApplicationFormAdminRoutes, type ApplicationFormAdminRouteService } from '../src/routes/application-form-admin.js';
+import type { ApplicationFormDraftInput } from '../src/domain/application-form.js';
 
 const formDraft = {
   code: 'customer-loan-application',
@@ -12,8 +13,8 @@ const formDraft = {
 function makeApp() {
   const service = {
     list: vi.fn(async () => []),
-    create: vi.fn(async (input, actorId) => ({ id: 9, code: input.code, version: 2, actorId })),
-    activate: vi.fn(async (id, actorId) => ({ id, active: true, actorId })),
+    create: vi.fn(async (input: ApplicationFormDraftInput, actorId: string) => ({ id: 9, code: input.code, version: 2, actorId })),
+    activate: vi.fn(async (id: number, actorId: string) => ({ id, active: true, actorId })),
   } as unknown as ApplicationFormAdminRouteService;
   const authorize = vi.fn(async (_request: FastifyRequest, permission: string) => 'staff-reviewer');
   const app = Fastify({ logger: false });
