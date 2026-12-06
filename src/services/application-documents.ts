@@ -65,6 +65,18 @@ export async function createCustomerDocumentUploadGrant(
     [submissionId, requestId, applicationId, context.customerId, revisionNumber, storageKey,
       safeFileName(input.fileName), input.contentType, input.sizeBytes, input.sha256?.toLowerCase() ?? null, new Date(grant.expiresAt)],
   );
+  await pool.execute(
+    `INSERT INTO application_document_submission_events
+      (submission_id, actor_type, actor_id, event_type, reason)
+     VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
+    [submissionId, `customer:${context.customerId}`],
+  );
+  await pool.execute(
+    `INSERT INTO application_document_request_events
+      (document_request_id, actor_type, actor_id, event_type, reason)
+     VALUES (?, 'customer', ?, 'document.upload_grant_created', 'Short-lived private upload grant issued')`,
+    [requestId, `customer:${context.customerId}`],
+  );
   return { submissionId, revisionNumber, upload: grant };
 }
 
