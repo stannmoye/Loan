@@ -10,6 +10,13 @@ import {
 describe('application workflow policy', () => {
   it('allows only the configured operational transitions', () => {
     expect(validateApplicationWorkflowTransition('submitted', 'under_review', 'Assigned for review')).toBeNull();
+    const pausedDefinition = {
+      ...defaultApplicationWorkflowDefinition,
+      transitions: defaultApplicationWorkflowDefinition.transitions.filter(
+        (transition) => !(transition.from === 'submitted' && transition.to === 'under_review'),
+      ),
+    };
+    expect(validateApplicationWorkflowTransition('submitted', 'under_review', 'Assign to reviewer', pausedDefinition)).not.toBeNull();
     expect(validateApplicationWorkflowTransition('under_review', 'awaiting_documents', 'Evidence is incomplete')).toBeNull();
     expect(validateApplicationWorkflowTransition('awaiting_documents', 'under_review', 'Documents received for review')).toBeNull();
     expect(validateApplicationWorkflowTransition('draft', 'under_review', 'Start review')).not.toBeNull();
