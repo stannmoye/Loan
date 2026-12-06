@@ -302,6 +302,7 @@ export async function createStaffDocumentDownloadGrant(
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available for staff review', 404);
   const grant = await storage.createDownloadGrant(String(rows[0].storage_key), 300);
+  assertSecureGrantUrl(grant.url, grant.expiresAt, 300);
   await pool.execute(
     `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
      VALUES (?, 'staff.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`,
