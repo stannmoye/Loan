@@ -195,5 +195,5 @@ export async function listCustomerDocumentRequests(customerId: string, applicati
       ORDER BY created_at, id`,
     [customerId, applicationId],
   );
-  return rows;
+  return rows.map((row) => ({ ...row, required: Boolean(row.required) }));
 }
