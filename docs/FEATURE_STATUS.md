@@ -6,8 +6,8 @@
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 34
-- `IN PROGRESS`: 26
+- `NOT STARTED`: 33
+- `IN PROGRESS`: 27
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -45,8 +45,8 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 17 | Digital loan applications | IN PROGRESS | Migration 005 and customer-scoped draft/list/detail/submit/withdraw APIs persist immutable published-product snapshots and audit events. Creation remains declaration- and corridor-gated; authenticated portal wiring is not configured. |
-| 18 | Dynamic application forms | NOT STARTED | No versioned form builder. |
+| 17 | Digital loan applications | IN PROGRESS | Migration 005 and customer-scoped draft/list/detail/submit/withdraw APIs persist immutable published-product terms. Submission now requires a saved response to the application's pinned form version; creation remains declaration- and corridor-gated. Authenticated portal wiring is not configured. |
+| 18 | Dynamic application forms | IN PROGRESS | Migration 007 adds versioned form definitions, per-application immutable form snapshots and append-only encrypted response revisions. Customer APIs read/save the pinned form; no staff form-definition editor or configurable publishing workflow exists. |
 | 19 | Application tracking | IN PROGRESS | Customer-owned application API and append-only event timeline exist; customer reads are scoped to the verified customer. The portal remains unwired without a configured identity provider/token callback. |
 | 20 | Configurable workflow stages | IN PROGRESS | Migration 006 adds versioned workflow definitions, per-application instances and immutable transition history. The first controlled workflow supports review/document-request stages; no staff workflow-definition editor or general-purpose branching engine exists. |
 | 21 | Customer-specific workflows | IN PROGRESS | Each application now receives a persisted workflow instance pinned to a definition version; existing applications are backfilled. Transition/runtime database checks remain pending. |
