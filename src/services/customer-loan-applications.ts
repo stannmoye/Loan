@@ -97,6 +97,16 @@ export async function createCustomerApplication(context: CustomerContext, input:
       [id, context.customerId, product.id, product.version_id, input.requestedAmount,
        input.currencyCode, input.requestedDurationDays, JSON.stringify(snapshot), input.applicantDeclarationVersion],
     );
+    const [workflowInsert] = await connection.execute(
+      `INSERT INTO application_workflow_instances (id, application_id, workflow_definition_id, current_stage)
+       SELECT ?, ?, id, 'draft' FROM application_workflow_definitions
+        WHERE workflow_code = 'customer-loan-application' AND active = 1
+        ORDER BY version_number DESC LIMIT 1`,
+      [randomUUID(), id],
+    );
+    if ((workflowInsert as ResultSetHeader).affectedRows !== 1) {
+      throw new CustomerApplicationError('No active application workflow is configured', 503);
+    }
     await audit(connection, context.customerId, id, 'customer.application.created', null, 'draft', {
       productVersion: snapshot.versionNumber, currency: input.currencyCode,
     });
@@ -121,6 +131,10 @@ export async function submitCustomerApplication(context: CustomerContext, applic
       `UPDATE customer_loan_applications SET status = 'submitted', submitted_at = CURRENT_TIMESTAMP(6)
         WHERE id = ? AND customer_id = ? AND status = 'draft'`, [applicationId, context.customerId]);
     if (update.affectedRows !== 1) throw new CustomerApplicationError('Application state changed; refresh and retry');
+    await connection.execute(
+      "UPDATE application_workflow_instances SET current_stage = 'submitted' WHERE application_id = ? AND current_stage = 'draft'",
+      [applicationId],
+    );
     await audit(connection, context.customerId, applicationId, 'customer.application.submitted', 'draft', 'submitted');
     await connection.commit();
     return { id: applicationId, status: 'submitted' };
