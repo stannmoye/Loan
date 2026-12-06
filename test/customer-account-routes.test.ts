@@ -69,7 +69,7 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
     list: vi.fn(async () => []),
     submit: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'submitted' })),
     withdraw: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'withdrawn' })),
-    uploadDocument: vi.fn(async (_context, applicationId, documentRequestId, filename, contentType, bytes) => ({
+    uploadDocument: vi.fn(async (_context: unknown, applicationId: string, documentRequestId: string, filename: string, contentType: string, bytes: Buffer) => ({
       id: 'd48d7f98-4da7-4550-a1a3-38c32ed5b4e6', applicationId, documentRequestId,
       filename, contentType, sizeBytes: bytes.length, status: 'quarantined',
     })),
