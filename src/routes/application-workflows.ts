@@ -72,7 +72,7 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
       const requestId = z.string().uuid().safeParse(request.params.requestId);
       const submissionId = z.string().uuid().safeParse(request.params.submissionId);
       if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
-      return { data: await service.rescanDocument(applicationId.data, requestId.data, submissionId.data, actorId, options.documentScanner) };
+      return { data: await service.rescanDocument(applicationId.data, requestId.data, submissionId.data, actorId, options.documentScanner, options.documentStorageProvider) };
     });
 
     app.get<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/content', async (request, reply) => {
