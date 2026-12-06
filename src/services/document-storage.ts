@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { access, chmod, link, mkdir, open, readFile, stat, statfs, unlink } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+const ENVELOPE_MAGIC = Buffer.from('LOANDOC1', 'ascii');
+const ENVELOPE_HEADER_BYTES = 36;
 
 export type DocumentUploadGrantInput = {
   storageKey: string; contentType: string; maxBytes: number;
@@ -51,6 +53,31 @@ function parseStorageKey(storageKey: string): string[] {
   return parts;
 }
 
+
+function parseEncryptionKey(value: string | null): Buffer {
+  if (!value || !/^[a-fA-F0-9]{64}$/.test(value)) throw new DocumentStorageUnavailableError();
+  return Buffer.from(value, 'hex');
+}
+
+function encryptDocument(bytes: Buffer, key: Buffer): Buffer {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([ENVELOPE_MAGIC, iv, cipher.getAuthTag(), ciphertext]);
+}
+
+function decryptDocument(envelope: Buffer, key: Buffer): Buffer {
+  if (envelope.length < ENVELOPE_HEADER_BYTES || !envelope.subarray(0, 8).equals(ENVELOPE_MAGIC)) {
+    throw new Error('Stored document envelope is invalid');
+  }
+  const iv = envelope.subarray(8, 20);
+  const tag = envelope.subarray(20, 36);
+  const ciphertext = envelope.subarray(36);
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}
+
 function contentTypeFromBytes(bytes: Buffer): string | null {
   if (bytes.length >= 5 && bytes.subarray(0, 5).toString('ascii') === '%PDF-') return 'application/pdf';
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
@@ -59,7 +86,8 @@ function contentTypeFromBytes(bytes: Buffer): string | null {
 }
 
 export class ServerFilesystemDocumentStorageProvider implements DocumentStorageProvider {
-  constructor(private readonly storageRoot: string | null, private readonly requireMount = false, private readonly minimumFreeBytes = 0) {}
+  constructor(private readonly storageRoot: string | null, private readonly requireMount = false, private readonly minimumFreeBytes = 0, private readonly encryptionKeyHex: string | null = null) {}
+  private encryptionKey(): Buffer { return parseEncryptionKey(this.encryptionKeyHex); }
   private root(): string {
     if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) throw new DocumentStorageUnavailableError();
     const resolved = path.resolve(this.storageRoot);
@@ -76,6 +104,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
   async isReady(): Promise<boolean> {
     try {
       const root = this.root();
+      this.encryptionKey();
       const info = await stat(root);
       if (!info.isDirectory()) return false;
       await access(root, 2);
@@ -112,6 +141,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       throw new Error('Unsupported document type or size');
     }
     if (contentTypeFromBytes(bytes) !== contentType) throw new Error('Document signature does not match declared type');
+    const encryptedBytes = encryptDocument(bytes, this.encryptionKey());
     const target = this.stagingPath(storageKey);
     try {
       await stat(this.objectPath(storageKey));
@@ -125,12 +155,12 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     await chmod(path.dirname(target), 0o700);
     const capacity = await statfs(this.root());
     const freeBytes = Number(capacity.bavail) * Number(capacity.bsize);
-    if (freeBytes < bytes.length + this.minimumFreeBytes) {
+    if (freeBytes < encryptedBytes.length + this.minimumFreeBytes) {
       throw Object.assign(new Error('Insufficient free document storage capacity'), { code: 'ENOSPC' });
     }
     const handle = await open(target, 'wx', 0o600);
     try {
-      await handle.writeFile(bytes);
+      await handle.writeFile(encryptedBytes);
       await handle.sync();
     } finally {
       await handle.close();
@@ -139,16 +169,19 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
   async finalizeUploadedObject(storageKey: string): Promise<(StoredDocumentMetadata & { immutableStorageKey: string }) | null> {
     const staged = this.stagingPath(storageKey);
     const finalPath = this.objectPath(storageKey);
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(staged);
-    } catch {
-      try { bytes = await readFile(finalPath); } catch { return null; }
-      const existingType = contentTypeFromBytes(bytes);
+    let encrypted: Buffer;
+    try { encrypted = await readFile(staged); }
+    catch {
+      try { encrypted = await readFile(finalPath); } catch { return null; }
+      let existing: Buffer;
+      try { existing = decryptDocument(encrypted, this.encryptionKey()); } catch { return null; }
+      const existingType = contentTypeFromBytes(existing);
       if (!existingType) return null;
-      return { immutableStorageKey: storageKey, contentType: existingType, sizeBytes: bytes.length,
-        sha256: createHash('sha256').update(bytes).digest('hex') };
+      return { immutableStorageKey: storageKey, contentType: existingType, sizeBytes: existing.length,
+        sha256: createHash('sha256').update(existing).digest('hex') };
     }
+    let bytes: Buffer;
+    try { bytes = decryptDocument(encrypted, this.encryptionKey()); } catch { return null; }
     const contentType = contentTypeFromBytes(bytes);
     if (!contentType || bytes.length < 1 || bytes.length > MAX_DOCUMENT_BYTES) return null;
     await mkdir(path.dirname(finalPath), { recursive: true, mode: 0o700 });
@@ -196,7 +229,8 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
   }
   async readStoredObject(storageKey: string): Promise<StoredDocumentContent | null> {
     try {
-      const bytes = await readFile(this.objectPath(storageKey));
+      const encrypted = await readFile(this.objectPath(storageKey));
+      const bytes = decryptDocument(encrypted, this.encryptionKey());
       const contentType = contentTypeFromBytes(bytes);
       return contentType ? { contentType, bytes } : null;
     } catch { return null; }
@@ -204,28 +238,47 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
 }
 
 export class ClamAvDocumentScanner implements DocumentScanner {
-  constructor(private readonly storageRoot: string | null, private readonly command = 'clamdscan') {}
+  constructor(
+    private readonly storageRoot: string | null,
+    private readonly command = 'clamscan',
+    private readonly encryptionKeyHex: string | null = null,
+  ) {}
   async isReady(): Promise<boolean> {
     if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) return false;
     try {
+      parseEncryptionKey(this.encryptionKeyHex);
       await execFileAsync(this.command, ['--no-summary', '/dev/null'], { timeout: 10_000, maxBuffer: 1024 * 1024 });
       return true;
     } catch { return false; }
   }
   async scan(storageKey: string): Promise<'clean' | 'infected' | 'unavailable'> {
     if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) return 'unavailable';
-    let filePath: string;
+    let storedPath: string;
     try {
-      filePath = path.resolve(this.storageRoot, 'objects', ...parseStorageKey(storageKey));
-      if (!filePath.startsWith(path.resolve(this.storageRoot) + path.sep)) return 'unavailable';
+      storedPath = path.resolve(this.storageRoot, 'objects', ...parseStorageKey(storageKey));
+      if (!storedPath.startsWith(path.resolve(this.storageRoot) + path.sep)) return 'unavailable';
     } catch { return 'unavailable'; }
+    const tempDirectory = path.resolve(this.storageRoot, '.scan');
+    const tempPath = path.join(tempDirectory, randomUUID() + '.document');
     try {
-      await execFileAsync(this.command, ['--no-summary', filePath], { timeout: 30_000, maxBuffer: 1024 * 1024 });
-      return 'clean';
-    } catch (error) {
-      const result = error as { code?: number | string };
-      if (result.code === 1) return 'infected';
-      return 'unavailable';
+      const encrypted = await readFile(storedPath);
+      const bytes = decryptDocument(encrypted, parseEncryptionKey(this.encryptionKeyHex));
+      if (!contentTypeFromBytes(bytes)) return 'unavailable';
+      await mkdir(tempDirectory, { recursive: true, mode: 0o700 });
+      await chmod(tempDirectory, 0o700);
+      const handle = await open(tempPath, 'wx', 0o600);
+      try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
+      try {
+        await execFileAsync(this.command, ['--no-summary', tempPath], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+        return 'clean';
+      } catch (error) {
+        const result = error as { code?: number | string };
+        if (result.code === 1) return 'infected';
+        return 'unavailable';
+      }
+    } catch { return 'unavailable'; }
+    finally {
+      try { await unlink(tempPath); } catch { /* Temporary scan file may not have been created. */ }
     }
   }
 }
@@ -238,9 +291,9 @@ export class UnavailableDocumentScanner implements DocumentScanner {
 }
 
 const storageRoot = env.DOCUMENT_STORAGE_ROOT ?? null;
-export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT, env.DOCUMENT_STORAGE_MIN_FREE_BYTES);
+export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT, env.DOCUMENT_STORAGE_MIN_FREE_BYTES, env.DOCUMENT_ENCRYPTION_KEY_HEX ?? null);
 export async function isDocumentStorageReady(): Promise<boolean> {
   if (!await documentStorageProvider.isReady()) return false;
   return documentScanner.isReady ? documentScanner.isReady() : false;
 }
-export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, env.DOCUMENT_SCANNER_COMMAND);
+export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, env.DOCUMENT_SCANNER_COMMAND, env.DOCUMENT_ENCRYPTION_KEY_HEX ?? null);
