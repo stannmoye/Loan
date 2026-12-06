@@ -22,6 +22,7 @@ USER node
 ENV HOST=0.0.0.0
 ENV PORT=3000
 ENV DOCUMENT_STORAGE_ROOT=/var/lib/loan-documents
+ENV DOCUMENT_STORAGE_REQUIRE_MOUNT=true
 ENV DOCUMENT_SCANNER_COMMAND=clamscan
 EXPOSE 3000
 CMD ["sh", "-c", "freshclam --stdout --quiet || true; exec node dist/server.js"]
