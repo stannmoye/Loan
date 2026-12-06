@@ -26,6 +26,7 @@ export interface DocumentStorageProvider {
   storeUploadedBytes?(storageKey: string, contentType: string, bytes: Buffer): Promise<void>;
   readStoredObject?(storageKey: string): Promise<StoredDocumentContent | null>;
   deleteStagedObject?(storageKey: string): Promise<void>;
+  quarantineObject?(storageKey: string): Promise<void>;
 }
 export interface DocumentScanner {
   scan(storageKey: string): Promise<'clean' | 'infected' | 'unavailable'>;
@@ -132,6 +133,28 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     const submissionId = storageKey.split('/').at(-1)!;
     return { url: '/api/v1/customer/me/document-submissions/' + submissionId + '/content',
       expiresAt: new Date(Date.now() + Math.min(expiresInSeconds, 300) * 1000).toISOString() };
+  }
+  async quarantineObject(storageKey: string): Promise<void> {
+    const parts = parseStorageKey(storageKey);
+    const source = this.objectPath(storageKey);
+    const target = path.resolve(this.root(), 'quarantine', ...parts);
+    if (!target.startsWith(path.resolve(this.root()) + path.sep)) throw new Error('Invalid quarantine path');
+    await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+    await chmod(path.dirname(target), 0o700);
+    try {
+      await link(source, target);
+      await chmod(target, 0o400);
+      await unlink(source);
+    } catch (error) {
+      if ((error as { code?: string }).code === 'EEXIST') {
+        try { await unlink(source); } catch (unlinkError) {
+          if ((unlinkError as { code?: string }).code !== 'ENOENT') throw unlinkError;
+        }
+        return;
+      }
+      if ((error as { code?: string }).code === 'ENOENT') return;
+      throw error;
+    }
   }
   async deleteStagedObject(storageKey: string): Promise<void> {
     try { await unlink(this.stagingPath(storageKey)); }
