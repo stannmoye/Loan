@@ -2,7 +2,7 @@
 
 **Stage:** Stage 6 foundation  
 **Status:** Implemented increment; exact-head CI pending  
-**Scope:** Versioned application forms and workflow definitions, customer application tracking, staff review transitions and a fail-closed private document-storage/scanning adapter contract.
+**Scope:** Versioned application forms and workflow definitions, customer application tracking, staff review transitions and a private server-filesystem document storage and fail-closed malware-scanning contract.
 
 This contract describes the current API foundation. It does not claim that customer authentication, document storage, KYC, underwriting or lending is live.
 
@@ -17,7 +17,7 @@ All endpoints require a verified customer bearer token. Customer identity is der
 | GET | `/api/v1/customer/me/applications/:applicationId/form` | Read the form definition and response version pinned to the application |
 | PUT | `/api/v1/customer/me/applications/:applicationId/form` | Validate and save a new encrypted response revision while the application is a draft |
 | GET | `/api/v1/customer/me/applications/:applicationId/documents` | List document requests and latest submission/scan/review metadata |
-| POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant` | Request a short-lived private upload grant (returns 503 while storage is unconfigured) |
+| POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant` | Request a short-lived upload authorization for private server storage |
 | POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/complete` | Verify stored object metadata/checksum and record scan state |
 | GET | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/download` | Request a short-lived download grant only for accepted, clean documents |
 | POST | `/api/v1/customer/me/applications/:applicationId/submit` | Submit only after a response exists for the exact pinned form version |
@@ -66,15 +66,15 @@ Approval, decline, underwriting, funding, disbursement, repayment and payment tr
 
 The API defines a private storage-provider contract, short-lived upload/download grant flows, versioned submission metadata, checksum/size/content-type verification, scan states and reasoned staff review. Uploads are restricted to PDF/JPEG/PNG and 10 MB. Customers can request grants only for their own application while it is awaiting documents. Staff review and staff download grants require a clean scan; customer downloads additionally require staff acceptance.
 
-The storage provider must use a private bucket/container, server-side encryption at rest and TLS in transit; issue short-lived HTTPS grants; enforce declared size/checksum constraints; prevent public ACLs; and finalize each uploaded object to an immutable private key before scanning. The service checks that the finalized key remains inside the expected customer/application/request prefix, rejects unsafe/expired URLs, and marks grant responses no-store.
+Documents must be stored on the application server's private persistent filesystem, outside the web root and any static/public asset directory. The storage directory must be on a durable, access-controlled volume with encryption at rest, TLS in transit, restrictive OS permissions, monitored capacity and protected backups. The API issues short-lived upload authorizations, enforces declared size/checksum constraints, and finalizes each object to an immutable private key before scanning. The service checks that the finalized key remains inside the expected customer/application/request prefix, rejects unsafe/expired URLs, and marks grant responses no-store.
 
-The default storage provider is deliberately unavailable (returns 503), and the default scanner reports unavailable. No S3-compatible/private object-storage implementation, malware-scanning provider, retention service or production secrets are configured. A bounded expiry command is available as `npm run jobs:expire-document-uploads`; operations must schedule it and configure the provider's lifecycle policy for abandoned staging objects. Consequently, no upload URL is currently issued and no document can become accepted through the live default configuration. Do not mark document requirements as satisfied or claim a file was received/verified until provider-backed integration and sandbox evidence exist.
+The server-filesystem storage adapter is the required implementation target; documents must not be sent to a third-party object-storage service. The malware scanner remains fail-closed until an on-server scanning engine is configured. A bounded expiry command is available as `npm run jobs:expire-document-uploads`; operations must schedule it and configure cleanup for abandoned staging files. The filesystem adapter, scanner, persistent volume, backups and production secrets must pass deployment and recovery tests before document uploads can be enabled. Do not mark document requirements as satisfied or claim a file was received/verified until those tests pass.
 
 ## Acceptance evidence still required
 
 - Exact-head backend and portal CI.
 - MySQL 8.4 integration and route tests on the current branch head.
-- A selected private document-storage provider and malware-scanning adapter, with provider-specific sandbox tests and scheduled expiry/retention cleanup.
+- A private persistent server volume, server-filesystem storage adapter, on-server malware-scanning adapter, access-control tests, backup/restore evidence and scheduled expiry/retention cleanup.
 - Secure upload/download authorization and metadata-integrity tests.
 - End-to-end synthetic application lifecycle through document request, secure submission, review and resubmission.
 - Customer identity provider, deployment secrets and approved jurisdiction/product controls before portal/API activation.
