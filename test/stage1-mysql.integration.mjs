@@ -337,6 +337,63 @@ try {
       ),
       'a document submission attached to another customer',
     );
+
+    await db.execute(
+      "UPDATE application_document_submissions SET upload_status = 'uploaded', scan_status = 'clean', uploaded_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
+      [documentSubmissionId],
+    );
+    const identityVerificationCaseId = randomUUID();
+    const documentVerificationCaseId = randomUUID();
+    await db.execute(
+      "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, status, source, case_reason, created_by) VALUES (?, ?, ?, 'identity', 'open', 'manual', 'Verify applicant identity evidence', 'ci-case-creator')",
+      [identityVerificationCaseId, applicationId, workflowCustomerId],
+    );
+    await db.execute(
+      "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, status, source, document_submission_id, case_reason, created_by) VALUES (?, ?, ?, 'document_authenticity', 'open', 'manual', ?, 'Verify submitted document authenticity', 'ci-case-creator')",
+      [documentVerificationCaseId, applicationId, workflowCustomerId, documentSubmissionId],
+    );
+    await expectReject(
+      () => db.execute(
+        "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, case_reason, created_by) VALUES (?, ?, ?, 'document_authenticity', 'Missing linked evidence', 'ci-case-creator')",
+        [randomUUID(), applicationId, workflowCustomerId],
+      ),
+      'a document authenticity case without a linked document',
+    );
+    await expectReject(
+      () => db.execute(
+        "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, document_submission_id, case_reason, created_by) VALUES (?, ?, ?, 'document_authenticity', ?, 'Wrong owner evidence', 'ci-case-creator')",
+        [randomUUID(), applicationId, workflowCustomerId, randomUUID()],
+      ),
+      'a verification case linked to a nonexistent or unowned document',
+    );
+    const providerResultId = randomUUID();
+    await db.execute(
+      "INSERT INTO application_verification_provider_results (id, verification_case_id, provider_code, provider_environment, outcome, result_code, result_summary) VALUES (?, ?, 'not_configured', 'unconfigured', 'unavailable', 'provider_not_configured', 'No provider is configured; no verification was performed.')",
+      [providerResultId, identityVerificationCaseId],
+    );
+    await db.execute(
+      "UPDATE application_verification_cases SET status = 'provider_unavailable', source = 'provider' WHERE id = ?",
+      [identityVerificationCaseId],
+    );
+    await db.execute(
+      "INSERT INTO application_verification_reviews (id, verification_case_id, reviewer_id, decision, reason) VALUES (?, ?, 'ci-independent-reviewer', 'needs_more_information', 'Request current identity evidence before completing this review.')",
+      [randomUUID(), identityVerificationCaseId],
+    );
+    const [[{ verificationCaseCount }]] = await db.query(
+      'SELECT COUNT(*) AS verificationCaseCount FROM application_verification_cases WHERE application_id = ?',
+      [applicationId],
+    );
+    const [[{ providerResultCount }]] = await db.query(
+      'SELECT COUNT(*) AS providerResultCount FROM application_verification_provider_results WHERE verification_case_id = ?',
+      [identityVerificationCaseId],
+    );
+    const [[{ independentReviewCount }]] = await db.query(
+      "SELECT COUNT(*) AS independentReviewCount FROM application_verification_reviews WHERE verification_case_id = ? AND reviewer_id <> 'ci-case-creator'",
+      [identityVerificationCaseId],
+    );
+    assert.equal(Number(verificationCaseCount), 2, 'identity and document authenticity cases should be persisted');
+    assert.equal(Number(providerResultCount), 1, 'provider unavailability should be persisted as a traceable result');
+    assert.equal(Number(independentReviewCount), 1, 'manual review history should record a separate reviewer');
     const [workflowV2Insert] = await db.execute(
       `INSERT INTO application_workflow_definitions (workflow_code, version_number, definition_json, active, created_by)
        SELECT workflow_code, 2, definition_json, 0, 'ci-workflow-author'
@@ -402,7 +459,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints and scan-gated document metadata.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints, scan-gated document metadata and verification case/provider/reviewer ownership constraints.');
 } finally {
   await db.end();
 }
