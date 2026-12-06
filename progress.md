@@ -828,3 +828,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - All uploaded document bytes are now encrypted by the Loan API before writing to the server filesystem. Each file uses a fresh 96-bit nonce, AES-256-GCM authentication tag and ciphertext envelope; the server-generated storage key is authenticated as additional data to prevent moving encrypted files between customer/document paths.
 - Finalization and every download decrypt and verify the envelope; SHA-256 is calculated over plaintext and rechecked before serving. ClamAV scans a short-lived decrypted copy in the private temporary directory, which is a tmpfs in the supplied Compose example.
 - Production upload/readiness fails closed until a dedicated 32-byte `DOCUMENT_ENCRYPTION_KEY_HEX` is supplied. The key must be stored outside Git and backed up separately; losing it makes files unreadable, and rotation requires a verified bulk re-encryption procedure.
+
+
+### Encryption and scanner hardening follow-up — exact-head verification pending
+
+- Implemented an authenticated AES-256-GCM envelope for every server-stored document. A fresh nonce and authentication tag are stored with ciphertext; the server-generated storage key is authenticated as additional data, preventing encrypted objects from being moved between customer/application paths.
+- Document checksums are calculated over plaintext during finalization and revalidated after authenticated decryption before every download. ClamAV receives a short-lived 0600 plaintext copy in the private temporary directory; the Compose deployment mounts `/tmp` as tmpfs.
+- Added tests for ciphertext-at-rest, wrong-key rejection, cross-path substitution rejection and key-missing fail-closed behavior. The production Compose example now requires `DOCUMENT_ENCRYPTION_KEY_HEX`; key custody and re-encryption requirements are documented.
+- Updated the API image to configure FreshClam to update its database as the non-root `node` user. Exact-head CI for these encryption/scanner changes is still required; the immediately preceding pre-encryption revision passed backend build/API image/unit/static/MySQL CI and portal build/interactions/image/browser checks.
