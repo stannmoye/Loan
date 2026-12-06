@@ -214,12 +214,17 @@ try {
       'SELECT COUNT(*) AS applicationEventCount FROM customer_loan_application_events WHERE application_id = ? AND customer_id = ?',
       [applicationId, customerId],
     );
-    const [[{ documentRequestCount }]] = await db.query(\n      'SELECT COUNT(*) AS documentRequestCount FROM customer_application_document_requests WHERE application_id = ? AND customer_id = ?',\n      [applicationId, customerId],\n    );\n    const [[{ applicationAuditCount }]] = await db.query(
+    const [[{ documentRequestCount }]] = await db.query(
+      'SELECT COUNT(*) AS documentRequestCount FROM customer_application_document_requests WHERE application_id = ? AND customer_id = ?',
+      [applicationId, customerId],
+    );
+    const [[{ applicationAuditCount }]] = await db.query(
       "SELECT COUNT(*) AS applicationAuditCount FROM audit_events WHERE actor_id = 'ci-staff-reviewer' AND entity_id = ?",
       [applicationId],
     );
     assert.equal(applicationStatus, 'awaiting_documents', 'document requests must move the application to awaiting documents');
-    assert.equal(Number(applicationEventCount), 3, 'customer submission, staff review and document request must be retained in application history');\n    assert.equal(Number(documentRequestCount), 1, 'structured document request must be stored for its owning application');
+    assert.equal(Number(applicationEventCount), 3, 'customer submission, staff review and document request must be retained in application history');
+    assert.equal(Number(documentRequestCount), 1, 'structured document request must be stored for its owning application');
     assert.equal(Number(applicationAuditCount), 1, 'staff review must create a matching audit event');
 
     await db.execute(
