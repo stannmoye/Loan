@@ -424,6 +424,20 @@ describe('customer account API route contracts', () => {
     await app.close();
   });
 
+  it('confirms uploads and only asks the API for customer-owned download grants', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const headers = { authorization: 'Bearer valid-customer-test-token' };
+    const base = '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/documents/b48d7f98-4da7-4550-a1a3-38c32ed5b4e6/submissions/c48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const completed = await app.inject({ method: 'POST', url: base + '/complete', headers });
+    const download = await app.inject({ method: 'GET', url: base + '/download', headers });
+    expect(completed.statusCode).toBe(200);
+    expect(download.statusCode).toBe(200);
+    expect(options.applicationService?.completeDocumentUpload).toHaveBeenCalledTimes(1);
+    expect(options.applicationService?.getDocumentDownload).toHaveBeenCalledTimes(1);
+    await app.close();
+  });
+
   it('revokes the current session through logout', async () => {
     const { options, service } = makeOptions();
     const app = await createApp(options);
