@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/stage-6-application-workflow]
 permissions:
   contents: read
 jobs:
