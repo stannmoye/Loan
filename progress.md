@@ -699,3 +699,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added staff scan retry for uploaded submissions whose scan was pending/unavailable; the retry remains unavailable until a scanner provider is configured.
 - Storage adapters must finalize uploads to immutable private keys before scanning. The service verifies the finalized key remains under the owning customer/application/request prefix, validates content type, exact byte size and SHA-256, and only permits review/download after a clean scan.
 - Added short-lived no-store customer/staff download grants and audit events; staff can inspect clean pending documents, while customers can download only accepted clean documents.
+
+
+### CI feedback — exact optional checksum field
+
+- The first document-submission CI build caught an exact-optional-property TypeScript error when the optional expected SHA-256 was passed as `undefined`. The service now omits that property entirely when no checksum was supplied.
+- Portal type-check and interaction tests passed on the same earlier head; desktop/mobile browser checks were still running at that time. A fresh exact-head backend and portal run is required.
