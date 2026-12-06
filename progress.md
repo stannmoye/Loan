@@ -868,3 +868,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - Added `npm run jobs:verify-document-storage` and its production compiled command. It checks every uploaded encrypted object (including malware quarantine objects) against database MIME type, byte length and SHA-256 metadata, emits aggregate counts without customer identifiers and exits non-zero on missing or corrupted files.
 - Added quarantine-only read access for the maintenance verifier; quarantined documents remain inaccessible through customer/staff download routes.
+
+
+### Verification — restore integrity job included; full CI passed
+
+- Commit `b04a50b` passed backend CI: TypeScript build, API image build, Compose validation, API startup/readiness smoke, 95 unit tests across 15 files, static checks, migrations 001–008, seed and MySQL 8.4 integration.
+- Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
+- The new `verify-document-storage` production job compiled successfully as part of the backend build. It checks active and quarantined encrypted objects against database MIME type, byte length and SHA-256 after restore.
+- A later change updated only `docs/FEATURE_STATUS.md`; no source or deployment files changed after the verified code head.
