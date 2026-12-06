@@ -80,6 +80,7 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
       publicKeyPem: 'test-public-key-not-used-by-verifier-stub',
     },
     profileEncryptionKeyHex: '4a'.repeat(32),
+    applicationFormEncryptionKeyHex: '5b'.repeat(32),
     applicationDeclarationVersion: 'declaration-v1',
     consentVersions: {
       privacyNoticeVersion: 'privacy-test-v1',
@@ -356,7 +357,7 @@ describe('customer account API route contracts', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(options.applicationService?.getForm).toHaveBeenCalledWith(
-      customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', '4a'.repeat(32),
+      customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', '5b'.repeat(32),
     );
     await app.close();
   });
@@ -377,7 +378,7 @@ describe('customer account API route contracts', () => {
     expect(response.statusCode).toBe(200);
     expect(options.applicationService?.saveForm).toHaveBeenCalledWith(
       customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6',
-      { loan_purpose: 'Education', employment_status: 'Student' }, '4a'.repeat(32),
+      { loan_purpose: 'Education', employment_status: 'Student' }, '5b'.repeat(32),
     );
     expect(invalid.statusCode).toBe(400);
     await app.close();
