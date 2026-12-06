@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle, ArrowLeft, CheckCircle2, ClipboardCheck, FileSearch,
   Fingerprint, LoaderCircle, Lock, RefreshCw, ShieldCheck, UploadCloud,
@@ -109,7 +109,7 @@ export function VerificationWorkspace({ api, onBack, onNotice }: Props) {
     finally { setDetailLoading(false); }
   }
 
-  async function createCase(event: React.FormEvent<HTMLFormElement>) {
+  async function createCase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!api) return;
     setWorking(true);
