@@ -134,14 +134,14 @@ export async function submitCustomerApplication(context: CustomerContext, applic
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, status FROM customer_loan_applications WHERE id = ? AND customer_id = ? FOR UPDATE',
+      'SELECT id, status, application_form_definition_id FROM customer_loan_applications WHERE id = ? AND customer_id = ? FOR UPDATE',
       [applicationId, context.customerId]);
     const row = rows[0];
     if (!row) throw new CustomerApplicationError('Application not found', 404);
     if (row.status !== 'draft') throw new CustomerApplicationError('Only draft applications can be submitted');
     const [formResponses] = await connection.execute<RowDataPacket[]>(
-      'SELECT id FROM application_form_responses WHERE application_id = ? AND customer_id = ? LIMIT 1',
-      [applicationId, context.customerId],
+      'SELECT id FROM application_form_responses WHERE application_id = ? AND customer_id = ? AND form_definition_id = ? LIMIT 1',
+      [applicationId, context.customerId, row.application_form_definition_id],
     );
     if (!formResponses[0]) throw new CustomerApplicationError('Complete and save the application form before submitting', 422);
     const [update] = await connection.execute<ResultSetHeader>(
