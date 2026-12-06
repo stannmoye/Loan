@@ -925,3 +925,8 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Commit `3339a0c` passed backend CI: TypeScript build, production API image, Compose validation, API startup/auth/readiness smoke, 113 unit tests across 19 files, static checks, migrations 001–010, seed and MySQL 8.4 integration.
 - MySQL integration passed risk policy self-publication rejection, version supersession, single-published-version uniqueness and invalid definition-hash checks.
 - After that verified commit, provider adapters were given an abort signal and a 15-second timeout. The timeout hardening requires a final exact-head rerun; it does not configure or activate any provider.
+
+
+### Stacked Stage 6 CI rerun
+
+- The Stage 6 base branch workflow-filter update passed both Stage 1 CI and Portal CI on commit `14a4de8`; the feature branch remains draft and unmerged.
