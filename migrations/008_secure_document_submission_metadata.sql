@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS application_document_submissions (
   original_filename VARCHAR(255) NOT NULL,
   mime_type ENUM('application/pdf','image/jpeg','image/png') NOT NULL,
   size_bytes BIGINT UNSIGNED NOT NULL,
-  sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  sha256 VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
   upload_status ENUM('pending_upload','uploaded','expired') NOT NULL DEFAULT 'pending_upload',
   scan_status ENUM('pending','clean','infected','unavailable') NOT NULL DEFAULT 'pending',
   review_status ENUM('pending','accepted','rejected') NOT NULL DEFAULT 'pending',
