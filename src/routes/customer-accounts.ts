@@ -8,8 +8,9 @@ import { env } from '../config/env.js';
 import { applicationIdSchema, createCustomerLoanApplicationSchema } from '../domain/customer-loan-application.js';
 import {
   createCustomerApplication, getCustomerApplication, listCustomerApplications,
-  submitCustomerApplication, withdrawCustomerApplication, listCustomerDocumentRequests,
+  submitCustomerApplication, withdrawCustomerApplication,
 } from '../services/customer-loan-applications.js';
+import { listCustomerDocumentRequests } from '../services/application-workflows.js';
 import {
   CustomerAuthError,
   extractBearerToken,
