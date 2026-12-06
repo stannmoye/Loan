@@ -12,7 +12,7 @@ import {
 } from '../services/customer-loan-applications.js';
 import { listCustomerDocumentRequests } from '../services/application-workflows.js';
 import { getCustomerApplicationForm, saveCustomerApplicationForm } from '../services/application-forms.js';
-import { createCustomerDocumentDownloadGrant, createCustomerDocumentUploadGrant, completeCustomerDocumentUpload } from '../services/application-documents.js';
+import { createCustomerDocumentDownloadGrant, createCustomerDocumentUploadGrant, completeCustomerDocumentUpload, receiveCustomerDocumentUpload, getCustomerDocumentContent } from '../services/application-documents.js';
 import { documentUploadRequestSchema } from '../domain/application-document.js';
 import type { DocumentScanner, DocumentStorageProvider } from '../services/document-storage.js';
 import {
@@ -148,6 +148,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
   }
 
   return async function customerAccountRoutes(app: FastifyInstance): Promise<void> {
+    app.addContentTypeParser(['application/pdf', 'image/jpeg', 'image/png'], { parseAs: 'buffer', bodyLimit: 10 * 1024 * 1024 }, (_request, payload, done) => done(null, payload));
     app.post('/api/v1/customer/onboarding', {
       config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
     }, async (request, reply) => {
@@ -276,6 +277,31 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       reply.header('Cache-Control', 'no-store');
       reply.header('Pragma', 'no-cache');
       return reply.code(201).send({ data: await applicationService.createDocumentUpload(context, applicationId.data, requestId.data, body.data, options.documentStorageProvider) });
+    });
+
+    app.put<{ Params: { submissionId: string } }>('/api/v1/customer/me/document-submissions/:submissionId/content', { bodyLimit: 10 * 1024 * 1024 }, async (request, reply) => {
+      const identity = await requireIdentity(request);
+      const context = await requireContext(identity);
+      const submissionId = z.string().uuid().safeParse(request.params.submissionId);
+      if (!submissionId.success) return reply.code(400).send({ error: 'Invalid document submission identifier' });
+      if (!Buffer.isBuffer(request.body)) return reply.code(400).send({ error: 'A PDF, JPEG or PNG document body is required' });
+      const contentType = String(request.headers['content-type'] ?? '').split(';')[0]?.trim() ?? '';
+      reply.header('Cache-Control', 'no-store');
+      reply.header('Pragma', 'no-cache');
+      return { data: await receiveCustomerDocumentUpload(context, submissionId.data, contentType, request.body, options.documentStorageProvider) };
+    });
+
+    app.get<{ Params: { submissionId: string } }>('/api/v1/customer/me/document-submissions/:submissionId/content', async (request, reply) => {
+      const identity = await requireIdentity(request);
+      const context = await requireContext(identity);
+      const submissionId = z.string().uuid().safeParse(request.params.submissionId);
+      if (!submissionId.success) return reply.code(400).send({ error: 'Invalid document submission identifier' });
+      const document = await getCustomerDocumentContent(context, submissionId.data, options.documentStorageProvider);
+      reply.header('Cache-Control', 'no-store');
+      reply.header('Pragma', 'no-cache');
+      reply.header('X-Content-Type-Options', 'nosniff');
+      reply.header('Content-Disposition', 'attachment; filename="' + document.fileName.replace(/["\\]/g, '_') + '"');
+      return reply.type(document.contentType).send(document.bytes);
     });
 
     app.post<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/complete', async (request, reply) => {
