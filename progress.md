@@ -821,3 +821,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The API image and backend suite passed on commit `dcb2ec1`: build, API container build, startup/readiness smoke, unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
 - Portal CI passed on the same commit: type-check/build, interaction tests, portal deployment image, Chromium desktop/mobile browser checks and QA artifact upload all succeeded. The first portal image attempt failed because the shared `.dockerignore` excluded `apps/`; fixed by restoring portal source to the shared context and adding `Dockerfile.api.dockerignore` for API-only exclusions.
 - Additional changes after `dcb2ec1` added scanner-aware readiness, minimum free-space checks and more filesystem tests. These changes require a fresh exact-head CI run before verification is upgraded.
+
+
+### Encryption at rest — application-level AES-256-GCM
+
+- All uploaded document bytes are now encrypted by the Loan API before writing to the server filesystem. Each file uses a fresh 96-bit nonce, AES-256-GCM authentication tag and ciphertext envelope; the server-generated storage key is authenticated as additional data to prevent moving encrypted files between customer/document paths.
+- Finalization and every download decrypt and verify the envelope; SHA-256 is calculated over plaintext and rechecked before serving. ClamAV scans a short-lived decrypted copy in the private temporary directory, which is a tmpfs in the supplied Compose example.
+- Production upload/readiness fails closed until a dedicated 32-byte `DOCUMENT_ENCRYPTION_KEY_HEX` is supplied. The key must be stored outside Git and backed up separately; losing it makes files unreadable, and rotation requires a verified bulk re-encryption procedure.
