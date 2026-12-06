@@ -14,7 +14,7 @@ export class ApplicationWorkflowAdminError extends Error {
 
 export async function listApplicationWorkflowVersions() {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT id, workflow_code, version_number, active, created_by, created_at
+    `SELECT id, workflow_code, version_number, definition_json, active, created_by, created_at
        FROM application_workflow_definitions
       WHERE workflow_code = 'customer-loan-application'
       ORDER BY version_number DESC`,
