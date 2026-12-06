@@ -525,7 +525,8 @@ function DocumentsCentre({ applicationApi, onNotice }: Pick<CustomerExperiencePr
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = request.title.replace(/[^a-zA-Z0-9._-]/g, "_") + ".file";
+      const extension = blob.type === "application/pdf" ? ".pdf" : blob.type === "image/jpeg" ? ".jpg" : ".png";
+      link.download = request.title.replace(/[^a-zA-Z0-9._-]/g, "_") + extension;
       link.rel = "noopener";
       link.click();
       URL.revokeObjectURL(objectUrl);
