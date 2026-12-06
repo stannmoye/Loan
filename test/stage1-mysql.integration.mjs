@@ -28,6 +28,24 @@ try {
   const [[{ disabledCorridors }]] = await db.query('SELECT COUNT(*) AS disabledCorridors FROM country_currencies WHERE enabled = 0');
   assert.ok(Number(disabledCorridors) > 0, 'country/currency corridors must remain disabled by default');
 
+  const [[kycTables]] = await db.query(
+    `SELECT COUNT(*) AS total FROM information_schema.tables
+      WHERE table_schema = DATABASE()
+        AND table_name IN ('kyc_verification_cases','kyc_verification_case_events','kyc_provider_attempts')`,
+  );
+  assert.equal(Number(kycTables.total), 3, 'Stage 7 KYC case and provider evidence tables must be migrated');
+  const [[activeCaseIndex]] = await db.query(
+    `SELECT COUNT(*) AS total FROM information_schema.statistics
+      WHERE table_schema = DATABASE() AND table_name = 'kyc_verification_cases'
+        AND index_name = 'uq_kyc_active_application' AND non_unique = 0`,
+  );
+  assert.equal(Number(activeCaseIndex.total), 1, 'one active KYC case per application must be enforced by a unique database index');
+  const [[productionGuard]] = await db.query(
+    `SELECT COUNT(*) AS total FROM information_schema.check_constraints
+      WHERE constraint_schema = DATABASE() AND constraint_name = 'chk_kyc_provider_attempt_environment'`,
+  );
+  assert.equal(Number(productionGuard.total), 1, 'production KYC provider attempts must remain unavailable until provider acceptance');
+
   const [[category]] = await db.query("SELECT id FROM loan_categories WHERE code = 'personal-consumer'");
   const [[type]] = await db.query("SELECT id FROM loan_product_types WHERE code = 'personal-loan' AND category_id = ?", [category.id]);
   const [productResult] = await db.execute(
