@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { registerAuthErrorHandler } from './plugins/admin-auth.js';
 import { loanProductRoutes } from './routes/loan-products.js';
 import { customerAccountRoutes } from './routes/customer-accounts.js';
+import { staffCustomerApplicationRoutes } from './routes/staff-customer-applications.js';
 
 const app = Fastify({ logger: true, trustProxy: false, bodyLimit: 1_048_576 });
 await app.register(helmet);
@@ -15,6 +16,7 @@ registerAuthErrorHandler(app);
 app.get('/health', async () => ({ status: 'ok', service: 'loan-platform-api' }));
 await app.register(loanProductRoutes);
 await app.register(customerAccountRoutes);
+await app.register(staffCustomerApplicationRoutes);
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
