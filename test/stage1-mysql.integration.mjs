@@ -209,6 +209,12 @@ try {
     await db.execute(
       `INSERT INTO application_workflow_transitions
         (workflow_instance_id, application_id, actor_type, actor_id, from_stage, to_stage, reason)
+       VALUES (?, ?, 'customer', ?, 'draft', 'submitted', 'Customer submitted application')`,
+      [workflowInstanceId, applicationId, 'customer:' + workflowCustomerId],
+    );
+    await db.execute(
+      `INSERT INTO application_workflow_transitions
+        (workflow_instance_id, application_id, actor_type, actor_id, from_stage, to_stage, reason)
        VALUES (?, ?, 'staff', 'ci-reviewer', 'submitted', 'under_review', 'Integration review assignment')`,
       [workflowInstanceId, applicationId],
     );
@@ -253,7 +259,7 @@ try {
       [applicationId, workflowCustomerId],
     );
     assert.equal(Number(workflowCount), 1, 'each application must have one workflow instance');
-    assert.equal(Number(transitionCount), 1, 'workflow transitions must persist');
+    assert.equal(Number(transitionCount), 2, 'customer submission and staff review transitions must persist');
     assert.equal(Number(documentCount), 1, 'document requests must be scoped to the owning customer');
     await expectReject(
       () => db.execute(
