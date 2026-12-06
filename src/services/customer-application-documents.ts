@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
-import { chmod, mkdir, unlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, unlink, writeFile } from 'node:fs/promises';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { CustomerContext } from './customer-identity.js';
 import { pool } from '../db/pool.js';
@@ -52,12 +52,20 @@ export async function uploadCustomerApplicationDocument(
     }
 
     await mkdir(storageDirectory, { recursive: true, mode: 0o700 });
-    await chmod(storageDirectory, 0o700);
+    const storageInfo = await lstat(storageDirectory);
+    if (!storageInfo.isDirectory() || storageInfo.isSymbolicLink() || (storageInfo.mode & 0o077) !== 0) {
+      throw new CustomerDocumentUploadError('Document storage directory must be a private, non-symlink directory', 503);
+    }
     const customerDirectory = resolve(storageDirectory, context.customerId);
     const applicationDirectory = resolve(customerDirectory, applicationId);
     await mkdir(applicationDirectory, { recursive: true, mode: 0o700 });
-    await chmod(customerDirectory, 0o700);
-    await chmod(applicationDirectory, 0o700);
+    for (const directory of [customerDirectory, applicationDirectory]) {
+      const directoryInfo = await lstat(directory);
+      if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) {
+        throw new CustomerDocumentUploadError('Document storage path is not a private directory', 503);
+      }
+      await chmod(directory, 0o700);
+    }
     await writeFile(absolutePath, encryptedBytes, { flag: 'wx', mode: 0o600 });
     fileCreated = true;
     await connection.execute(
