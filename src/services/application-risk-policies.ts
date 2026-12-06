@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { pool } from '../db/pool.js';
-import type { RiskPolicyDefinition } from '../domain/application-risk-policy.js';
+import { riskPolicyDefinitionSchema, type RiskPolicyDefinition } from '../domain/application-risk-policy.js';
 
 export class ApplicationRiskPolicyError extends Error {
   readonly statusCode: number;
@@ -24,12 +24,41 @@ function canonicalize(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
+export function calculateRiskPolicyDefinitionHash(definition: RiskPolicyDefinition): string {
+  return createHash('sha256').update(canonicalize(definition)).digest('hex');
+}
+
+export function verifyRiskPolicyDefinitionIntegrity(
+  rawDefinition: unknown,
+  expectedHash: string,
+  expectedPolicyCode?: string,
+): RiskPolicyDefinition {
+  let candidate = rawDefinition;
+  if (typeof candidate === 'string') {
+    try { candidate = JSON.parse(candidate) as unknown; }
+    catch { throw new ApplicationRiskPolicyError('Stored risk policy definition is not valid JSON', 503); }
+  }
+  const parsed = riskPolicyDefinitionSchema.safeParse(candidate);
+  if (!parsed.success) throw new ApplicationRiskPolicyError('Stored risk policy definition failed schema validation', 503);
+  if (expectedPolicyCode && parsed.data.policyCode !== expectedPolicyCode) {
+    throw new ApplicationRiskPolicyError('Stored risk policy code does not match its definition', 503);
+  }
+  const actualHash = calculateRiskPolicyDefinitionHash(parsed.data);
+  if (!/^[a-fA-F0-9]{64}$/.test(expectedHash) || actualHash !== expectedHash.toLowerCase()) {
+    throw new ApplicationRiskPolicyError('Stored risk policy definition failed its integrity check', 503);
+  }
+  return parsed.data;
+}
+
 export async function listApplicationRiskPolicyVersions(policyCode?: string | undefined) {
   const [rows] = await pool.execute<RowDataPacket[]>(
     'SELECT id, policy_code, version_number, status, definition_json, definition_sha256, created_by, published_by, published_at, created_at FROM application_risk_policy_versions WHERE (? IS NULL OR policy_code = ?) ORDER BY policy_code, version_number DESC',
     [policyCode ?? null, policyCode ?? null],
   );
-  return rows;
+  return rows.map(row => ({
+    ...row,
+    definition_json: verifyRiskPolicyDefinitionIntegrity(row.definition_json, String(row.definition_sha256), String(row.policy_code)),
+  }));
 }
 
 export async function createApplicationRiskPolicyDraft(input: RiskPolicyDefinition, actorId: string) {
@@ -47,7 +76,7 @@ export async function createApplicationRiskPolicyDraft(input: RiskPolicyDefiniti
     );
     const versionNumber = Number(versions[0]?.latest_version ?? 0) + 1;
     const definition = canonicalize(input);
-    const definitionHash = createHash('sha256').update(definition).digest('hex');
+    const definitionHash = calculateRiskPolicyDefinitionHash(input);
     const [insert] = await connection.execute(
       'INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by) VALUES (?, ?, ?, ?, ?, ?)',
       [input.policyCode, versionNumber, 'draft', definition, definitionHash, actorId],
@@ -76,12 +105,13 @@ export async function publishApplicationRiskPolicy(policyId: number, actorId: st
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, policy_code, version_number, status, created_by FROM application_risk_policy_versions WHERE id = ? FOR UPDATE',
+      'SELECT id, policy_code, version_number, status, created_by, definition_json, definition_sha256 FROM application_risk_policy_versions WHERE id = ? FOR UPDATE',
       [policyId],
     );
     const policy = rows[0];
     if (!policy) throw new ApplicationRiskPolicyError('Risk policy version not found', 404);
     if (String(policy.status) !== 'draft') throw new ApplicationRiskPolicyError('Only a draft risk policy can be published');
+    verifyRiskPolicyDefinitionIntegrity(policy.definition_json, String(policy.definition_sha256), String(policy.policy_code));
     assertIndependentRiskPolicyPublisher(String(policy.created_by), actorId);
     await connection.execute(
       "UPDATE application_risk_policy_versions SET status = 'superseded' WHERE policy_code = ? AND status = 'published'",
