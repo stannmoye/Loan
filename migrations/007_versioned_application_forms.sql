@@ -31,6 +31,7 @@ VALUES
 ALTER TABLE customer_loan_applications
   ADD COLUMN application_form_definition_id BIGINT UNSIGNED NULL,
   ADD COLUMN application_form_snapshot JSON NULL,
+  ADD UNIQUE KEY uq_application_form_owner_version (id, customer_id, application_form_definition_id),
   ADD CONSTRAINT fk_application_form_definition FOREIGN KEY (application_form_definition_id)
     REFERENCES application_form_definitions(id) ON DELETE RESTRICT;
 
@@ -51,9 +52,7 @@ CREATE TABLE IF NOT EXISTS application_form_responses (
   encryption_version TINYINT UNSIGNED NOT NULL DEFAULT 1,
   submitted_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   UNIQUE KEY uq_application_form_response_version (application_id, response_version),
-  CONSTRAINT fk_application_form_response_owner FOREIGN KEY (application_id, customer_id)
-    REFERENCES customer_loan_applications(id, customer_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_application_form_response_definition FOREIGN KEY (form_definition_id)
-    REFERENCES application_form_definitions(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_application_form_response_owner_version FOREIGN KEY (application_id, customer_id, form_definition_id)
+    REFERENCES customer_loan_applications(id, customer_id, application_form_definition_id) ON DELETE RESTRICT,
   INDEX idx_application_form_response_customer (customer_id, application_id, submitted_at)
 ) ENGINE=InnoDB;
