@@ -51,8 +51,8 @@ describe('server filesystem document storage', () => {
     const storage = new ServerFilesystemDocumentStorageProvider(root);
     await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
     await storage.finalizeUploadedObject(storageKey);
-    await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', pdf)).resolves.toBeUndefined();
-    await expect(storage.finalizeUploadedObject(storageKey)).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', pdf)).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(storage.finalizeUploadedObject(storageKey)).resolves.toMatchObject({ immutableStorageKey: storageKey });
   });
 
   it('fails closed when the persistent storage root is not configured', async () => {
