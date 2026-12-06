@@ -17,7 +17,9 @@ All endpoints require a verified customer bearer token. Customer identity is der
 | GET | `/api/v1/customer/me/applications/:applicationId/form` | Read the form definition and response version pinned to the application |
 | PUT | `/api/v1/customer/me/applications/:applicationId/form` | Validate and save a new encrypted response revision while the application is a draft |
 | GET | `/api/v1/customer/me/applications/:applicationId/documents` | List document requests and latest submission/scan/review metadata |
-| POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant` | Request a short-lived upload authorization for private server storage |
+| POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant` | Create a short-lived upload authorization for the server filesystem |
+| PUT | `/api/v1/customer/me/document-submissions/:submissionId/content` | Upload PDF/JPEG/PNG bytes through the authenticated API into private server staging |
+| GET | `/api/v1/customer/me/document-submissions/:submissionId/content` | Download an accepted, clean document through the authenticated API |
 | POST | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/complete` | Verify stored object metadata/checksum and record scan state |
 | GET | `/api/v1/customer/me/applications/:applicationId/documents/:requestId/submissions/:submissionId/download` | Request a short-lived download grant only for accepted, clean documents |
 | POST | `/api/v1/customer/me/applications/:applicationId/submit` | Submit only after a response exists for the exact pinned form version |
@@ -64,11 +66,13 @@ Approval, decline, underwriting, funding, disbursement, repayment and payment tr
 
 ## Document boundary
 
-The API defines a private storage-provider contract, short-lived upload/download grant flows, versioned submission metadata, checksum/size/content-type verification, scan states and reasoned staff review. Uploads are restricted to PDF/JPEG/PNG and 10 MB. Customers can request grants only for their own application while it is awaiting documents. Staff review and staff download grants require a clean scan; customer downloads additionally require staff acceptance.
+The Loan API stores every application document on the application server's own private filesystem. It does not use S3, Google Drive, Dropbox or another third-party object-storage service. Configure an absolute `DOCUMENT_STORAGE_ROOT` on a dedicated persistent volume outside the repository, web root and static asset directories.
 
-Documents must be stored on the application server's private persistent filesystem, outside the web root and any static/public asset directory. The storage directory must be on a durable, access-controlled volume with encryption at rest, TLS in transit, restrictive OS permissions, monitored capacity and protected backups. The API issues short-lived upload authorizations, enforces declared size/checksum constraints, and finalizes each object to an immutable private key before scanning. The service checks that the finalized key remains inside the expected customer/application/request prefix, rejects unsafe/expired URLs, and marks grant responses no-store.
+The customer API accepts PDF/JPEG/PNG request bodies up to 10 MB, validates customer ownership, request state, declared size and MIME type, then checks the file signature and writes a server-generated staging path with exclusive creation and restrictive permissions. Completion atomically finalizes the file to a non-overwritable private object, computes SHA-256, verifies metadata and invokes the on-server scanner. The original filename is metadata only and never forms part of a filesystem path.
 
-The server-filesystem storage adapter is the required implementation target; documents must not be sent to a third-party object-storage service. The malware scanner remains fail-closed until an on-server scanning engine is configured. A bounded expiry command is available as `npm run jobs:expire-document-uploads`; operations must schedule it and configure cleanup for abandoned staging files. The filesystem adapter, scanner, persistent volume, backups and production secrets must pass deployment and recovery tests before document uploads can be enabled. Do not mark document requirements as satisfied or claim a file was received/verified until those tests pass.
+Customer and staff downloads are served by authenticated API endpoints, not public URLs or filesystem paths. Customer downloads require an accepted review and clean scan; staff downloads require a clean scan and the staff review permission. Responses are no-store and use nosniff and attachment headers.
+
+The filesystem provider and ClamAV scanner are implemented, but deployment is not yet configured or production-verified. Set `DOCUMENT_STORAGE_ROOT` to a persistent encrypted volume and install/configure `clamdscan` on the application host. Scanner-unavailable remains a blocking state. The deployment must also schedule `npm run jobs:expire-document-uploads`, clean abandoned staging files, configure encrypted backups and prove a restore/checksum test. Until these gates pass, do not enable production document collection or claim a document has been verified.
 
 ## Acceptance evidence still required
 
