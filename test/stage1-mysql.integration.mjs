@@ -238,6 +238,48 @@ try {
        VALUES (?, ?, ?, ?, 'submitted', '250.0000', 'USD', 90, JSON_OBJECT('version',1), 'ci-declaration-v1', ?, ?, CURRENT_TIMESTAMP(6))`,
       [applicationId, workflowCustomerId, productId, version.id, formDefinition.id, JSON.stringify(formDefinition.definition_json)],
     );
+
+    const kycCaseId = randomUUID();
+    await db.execute(
+      `INSERT INTO kyc_verification_cases
+        (id, application_id, customer_id, status, opened_by, opened_reason, assigned_to)
+       VALUES (?, ?, ?, 'pending', 'ci-reviewer', 'Synthetic KYC case for database integration', 'ci-reviewer')`,
+      [kycCaseId, applicationId, workflowCustomerId],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO kyc_verification_cases
+          (id, application_id, customer_id, status, opened_by, opened_reason, assigned_to)
+         VALUES (?, ?, ?, 'pending', 'ci-reviewer', 'Duplicate active case must fail', 'ci-reviewer')`,
+        [randomUUID(), applicationId, workflowCustomerId],
+      ),
+      'a second active KYC case for the same application',
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO kyc_provider_attempts
+          (id, case_id, provider_code, environment, outcome, safe_summary, attempted_by)
+         VALUES (?, ?, 'ci-provider', 'production', 'verified', 'Must be rejected by production safety guard', 'ci-reviewer')`,
+        [randomUUID(), kycCaseId],
+      ),
+      'a production KYC provider attempt claiming a verified outcome before provider acceptance',
+    );
+    await db.execute(
+      `INSERT INTO kyc_verification_case_events
+        (case_id, actor_type, actor_id, event_type, from_status, to_status, reason)
+       VALUES (?, 'staff', 'ci-reviewer', 'case_opened', NULL, 'pending', 'Synthetic KYC integration case')`,
+      [kycCaseId],
+    );
+    await db.execute(
+      "UPDATE kyc_verification_cases SET status = 'closed_unverified' WHERE id = ?",
+      [kycCaseId],
+    );
+    await db.execute(
+      `INSERT INTO kyc_verification_cases
+        (id, application_id, customer_id, status, opened_by, opened_reason, assigned_to)
+       VALUES (?, ?, ?, 'pending', 'ci-reviewer-2', 'Second case after prior case closed unverified', 'ci-reviewer-2')`,
+      [randomUUID(), applicationId, workflowCustomerId],
+    );
     const [[workflowDefinition]] = await db.query(
       "SELECT id FROM application_workflow_definitions WHERE workflow_code = 'customer-loan-application' AND active = 1 ORDER BY version_number DESC LIMIT 1",
     );
@@ -420,7 +462,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints and scan-gated document metadata.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints, scan-gated document metadata and KYC active-case/provider safety constraints.');
 } finally {
   await db.end();
 }
