@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { riskPolicyDefinitionSchema } from '../src/domain/application-risk-policy.js';
-import { assertIndependentRiskPolicyPublisher } from '../src/services/application-risk-policies.js';
+import { assertIndependentRiskPolicyPublisher, calculateRiskPolicyDefinitionHash, verifyRiskPolicyDefinitionIntegrity } from '../src/services/application-risk-policies.js';
 
 const policy = {
   policyCode: 'consumer-credit-v1',
@@ -42,4 +42,13 @@ describe('versioned advisory risk policy contract', () => {
     expect(() => assertIndependentRiskPolicyPublisher('policy-author', 'policy-author')).toThrow(/cannot publish their own/i);
     expect(() => assertIndependentRiskPolicyPublisher('policy-author', 'independent-publisher')).not.toThrow();
   });
+
+  it('verifies canonical policy definition hashes before a policy can be trusted', () => {
+    const parsed = riskPolicyDefinitionSchema.parse(policy);
+    const hash = calculateRiskPolicyDefinitionHash(parsed);
+    expect(verifyRiskPolicyDefinitionIntegrity(parsed, hash, parsed.policyCode)).toEqual(parsed);
+    expect(() => verifyRiskPolicyDefinitionIntegrity({ ...parsed, title: "Tampered policy title" }, hash, parsed.policyCode)).toThrow(/integrity check/i);
+    expect(() => verifyRiskPolicyDefinitionIntegrity(parsed, hash, "different-policy-code")).toThrow(/does not match/i);
+  });
+
 });
