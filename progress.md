@@ -608,3 +608,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Form definitions are currently seeded/versioned in the database; there is no staff form editor or approval/publishing UI.
 - Form answers are encrypted at rest, but production key management/rotation and portal integration remain unconfigured. No secure document binary upload is enabled.
 - Stage 6 remains IN PROGRESS pending build, tests, migration and database evidence.
+
+
+### Follow-up — Form API coverage and version binding
+
+- Added customer-route tests for reading the pinned form and saving answers through the authenticated customer context; extra client-controlled customer/status fields are rejected.
+- Tightened MySQL ownership constraints so a response row must reference the exact form-definition version pinned to its application, not merely any valid form definition.
+- Form response reads and version increments are scoped to the pinned definition; submission checks that a response exists for that same definition.
+- Extended the MySQL integration fixture to exercise versioned form definition and encrypted response revision constraints. Exact-head CI is pending for these additions.
