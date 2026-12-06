@@ -375,4 +375,33 @@ describe("customer API client", () => {
     expect(getAccessToken).toHaveBeenCalledTimes(3);
   });
 
+
+
+  it("downloads accepted documents only from the same-origin authenticated Loan API", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const bytes = new Blob(["%PDF-1.7\naccepted document"], { type: "application/pdf" });
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      if (String(input).endsWith("/download")) {
+        return response(200, { data: {
+          url: "/api/v1/customer/me/document-submissions/submission-456/content",
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        } });
+      }
+      return { ok: true, status: 200, blob: async () => bytes } as Response;
+    };
+    const getAccessToken = vi.fn(async () => "fresh-download-token");
+    const api = createCustomerApiClient({
+      baseUrl: "https://api.example.test",
+      getAccessToken,
+      fetchImpl,
+    });
+    await expect(api.downloadApplicationDocument?.("application-456", "request-456", "submission-456")).resolves.toBe(bytes);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.input).toBe("https://api.example.test/api/v1/customer/me/document-submissions/submission-456/content");
+    expect(requests[1]?.init?.headers).toMatchObject({ Authorization: "Bearer fresh-download-token" });
+    expect(requests[1]?.init?.cache).toBe("no-store");
+    expect(getAccessToken).toHaveBeenCalledTimes(2);
+  });
+
 });
