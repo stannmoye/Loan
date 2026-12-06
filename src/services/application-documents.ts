@@ -55,6 +55,8 @@ export async function createCustomerDocumentUploadGrant(
   const grant = await storage.createUploadGrant({
     storageKey,
     contentType: input.contentType,
+    maxBytes: input.sizeBytes,
+    expectedSha256: input.sha256?.toLowerCase(),
     expiresInSeconds: 600,
   });
   await pool.execute(
