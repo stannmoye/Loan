@@ -31,9 +31,9 @@ export async function getCustomerApplicationForm(context: CustomerContext, appli
   const form = parseForm(applications[0].application_form_snapshot);
   const [responses] = await pool.execute<RowDataPacket[]>(
     `SELECT response_version, encrypted_response, encryption_version, submitted_at
-       FROM application_form_responses WHERE application_id = ? AND customer_id = ?
+       FROM application_form_responses WHERE application_id = ? AND customer_id = ? AND form_definition_id = ?
       ORDER BY response_version DESC LIMIT 1`,
-    [applicationId, context.customerId],
+    [applicationId, context.customerId, applications[0].application_form_definition_id],
   );
   const response = responses[0];
   return {
@@ -68,8 +68,8 @@ export async function saveCustomerApplicationForm(
     const validation = validateApplicationFormAnswers(form, answers);
     if (!validation.success) throw new CustomerApplicationFormError(validation.errors.join('; '), 422);
     const [versions] = await connection.execute<RowDataPacket[]>(
-      'SELECT response_version FROM application_form_responses WHERE application_id = ? ORDER BY response_version DESC LIMIT 1',
-      [applicationId],
+      'SELECT response_version FROM application_form_responses WHERE application_id = ? AND form_definition_id = ? ORDER BY response_version DESC LIMIT 1',
+      [applicationId, application.application_form_definition_id],
     );
     const responseVersion = versions[0] ? Number(versions[0].response_version) + 1 : 1;
     const encrypted = encryptApplicationFormAnswers(validation.data, keyHex, context.customerId, applicationId);
