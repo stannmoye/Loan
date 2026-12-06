@@ -909,3 +909,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - No provider integration is configured. Provider checks are deliberately unavailable by default, and all positive provider outcomes remain subject to human review.
 - Portal source was unchanged in this Stage 7 increment; the Stage 6 portal CI evidence remains tied to its previously verified source head.
 - The branch workflow filter was extended to run CI for stacked stage branches. PR #3 remains draft and targets the unmerged Stage 6 feature branch; no PR was merged.
+
+
+### Stage 7 risk-policy versioning increment (CI pending)
+
+- Added migration `010_application_risk_policy_versions.sql` with versioned draft/published/superseded policy definitions, canonical definition hash, a unique active-version key and a database maker-checker constraint.
+- Added strict advisory-only policy schemas: unique signal codes, integer basis-point weights totaling exactly 10,000, ordered risk thresholds and an explicit `advisory_only` decision mode.
+- Added policy version listing, serialized draft creation using a bounded MySQL advisory lock, immutable definition/hash persistence, and independent-checker publication that supersedes the prior version atomically.
+- Added separate `risk_policies:write` and `risk_policies:publish` permissions, route/domain tests, and MySQL integration checks for self-publication rejection, version supersession, one active version and invalid hashes.
+- This is policy configuration only. It does not calculate a score, classify a customer, estimate affordability or decide a loan. Credit data sources remain unconfigured.
