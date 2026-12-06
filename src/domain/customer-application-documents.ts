@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 export const MAX_CUSTOMER_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const allowedCustomerDocumentTypes = ['application/pdf', 'image/jpeg', 'image/png'] as const;
@@ -36,4 +36,32 @@ export function validateCustomerDocument(contentType: string | undefined, bytes:
   if (!valid) throw new CustomerDocumentValidationError('Document content does not match its declared file type');
   return { contentType: contentType as CustomerDocumentContentType, sizeBytes: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex') };
+}
+
+const encryptedDocumentMagic = Buffer.from('LDC1');
+
+export function encryptCustomerDocument(bytes: Buffer, keyHex: string, context: string): Buffer {
+  if (!/^[a-fA-F0-9]{64}$/.test(keyHex)) throw new CustomerDocumentValidationError('Document encryption is not configured');
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), iv);
+  cipher.setAAD(Buffer.from(context, 'utf8'));
+  const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([encryptedDocumentMagic, iv, cipher.getAuthTag(), ciphertext]);
+}
+
+export function decryptCustomerDocument(encrypted: Buffer, keyHex: string, context: string): Buffer {
+  if (!/^[a-fA-F0-9]{64}$/.test(keyHex) || encrypted.length < 40 ||
+      !encrypted.subarray(0, 4).equals(encryptedDocumentMagic)) {
+    throw new CustomerDocumentValidationError('Stored document cannot be opened');
+  }
+  try {
+    const iv = encrypted.subarray(4, 16);
+    const authTag = encrypted.subarray(16, 32);
+    const decipher = createDecipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), iv);
+    decipher.setAAD(Buffer.from(context, 'utf8'));
+    decipher.setAuthTag(authTag);
+    return Buffer.concat([decipher.update(encrypted.subarray(32)), decipher.final()]);
+  } catch {
+    throw new CustomerDocumentValidationError('Stored document integrity check failed');
+  }
 }
