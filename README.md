@@ -35,6 +35,7 @@ These results are a baseline only. Static tests do not verify database runtime b
 - [AI Contributor Presentation Script](docs/AI_CONTRIBUTOR_PRESENTATION_SCRIPT.md) — spoken briefing on the plan, architecture, design and evidence rules.
 - [Feature Status](docs/FEATURE_STATUS.md) — evidence-backed state for all 60 features.
 - [Application Workflow Contract](docs/APPLICATION_WORKFLOW_CONTRACT.md) — Stage 6 form, workflow and document-request API contract.
+- [Private Server Document Storage](docs/PRIVATE_SERVER_DOCUMENT_STORAGE.md) — filesystem, encryption, scanner, persistent-volume deployment and operations.
 - [Progress log](progress.md) — dated work, checks and blockers.
 - `loan-platform-stage1-mysql-ci.zip` — preserved original Stage 1 source archive and provenance.
 
