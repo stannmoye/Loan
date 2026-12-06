@@ -2,7 +2,7 @@
 
 **Stage:** Stage 6 foundation  
 **Status:** Implemented increment; exact-head CI pending  
-**Scope:** Versioned application forms and workflow definitions, customer application tracking, staff review transitions and document-request metadata.
+**Scope:** Versioned application forms and workflow definitions, customer application tracking, staff review transitions and a fail-closed private document-storage/scanning adapter contract.
 
 This contract describes the current API foundation. It does not claim that customer authentication, document storage, KYC, underwriting or lending is live.
 
@@ -66,13 +66,13 @@ Approval, decline, underwriting, funding, disbursement, repayment and payment tr
 
 The API defines a private storage-provider contract, short-lived upload/download grant flows, versioned submission metadata, checksum/size/content-type verification, scan states and reasoned staff review. Uploads are restricted to PDF/JPEG/PNG and 10 MB; storage providers receive the size/checksum constraints. Customers can only request grants for their own application while it is awaiting documents. Staff review and customer/staff download grants require a clean scan; customer downloads additionally require staff acceptance.
 
-The storage-provider contract requires the provider to finalize each uploaded object to an immutable private key before scanning; the service checks that the finalized key remains inside the expected customer/application/request prefix. The default storage provider is deliberately unavailable (returns 503), and the default scanner reports unavailable. No S3-compatible/private object-storage implementation, malware-scanning provider, retention service or production secrets are configured. Consequently, no upload URL is currently issued and no document can become accepted through the live default configuration. Do not mark document requirements as satisfied or claim a file was received/verified until provider-backed integration and sandbox evidence exist.
+The storage-provider contract requires the provider to finalize each uploaded object to an immutable private key before scanning; the service checks that the finalized key remains inside the expected customer/application/request prefix. The storage-provider contract requires single-purpose short-lived upload grants, declared size/checksum constraints and finalization to an immutable private object key before scanning. The default storage provider is deliberately unavailable (returns 503), and the default scanner reports unavailable. No S3-compatible/private object-storage implementation, malware-scanning provider, retention service or production secrets are configured. Consequently, no upload URL is currently issued and no document can become accepted through the live default configuration. Do not mark document requirements as satisfied or claim a file was received/verified until provider-backed integration and sandbox evidence exist.
 
 ## Acceptance evidence still required
 
 - Exact-head backend and portal CI.
 - MySQL 8.4 integration and route tests on the current branch head.
-- A selected private document-storage provider and malware-scanning adapter, with provider-specific sandbox tests.
+- A selected private document-storage provider and malware-scanning adapter, with provider-specific sandbox tests and scheduled expiry/retention cleanup.
 - Secure upload/download authorization and metadata-integrity tests.
 - End-to-end synthetic application lifecycle through document request, secure submission, review and resubmission.
 - Customer identity provider, deployment secrets and approved jurisdiction/product controls before portal/API activation.
