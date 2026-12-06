@@ -76,12 +76,12 @@ export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRoute
     });
 
     app.get<{ Params: { applicationId: string; requestId: string; submissionId: string } }>('/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/content', async (request, reply) => {
-      await authorize(request, 'applications:review');
+      const actorId = await authorize(request, 'applications:review');
       const applicationId = applicationIdSchema.safeParse(request.params.applicationId);
       const requestId = z.string().uuid().safeParse(request.params.requestId);
       const submissionId = z.string().uuid().safeParse(request.params.submissionId);
       if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
-      const document = await getStaffDocumentContent(applicationId.data, requestId.data, submissionId.data, options.documentStorageProvider);
+      const document = await getStaffDocumentContent(applicationId.data, requestId.data, submissionId.data, actorId, options.documentStorageProvider);
       reply.header('Cache-Control', 'no-store');
       reply.header('Pragma', 'no-cache');
       reply.header('X-Content-Type-Options', 'nosniff');
