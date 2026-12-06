@@ -208,7 +208,9 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       if (parsed.data.applicantDeclarationVersion !== options.applicationDeclarationVersion) {
         return reply.code(400).send({ error: 'The application declaration version is outdated. Review the current declaration and try again.' });
       }
-      const result = await applicationService.create(context, parsed.data, requireProfileEncryptionKey());
+      const profileEncryptionKey = requireProfileEncryptionKey();
+      requireApplicationFormEncryptionKey();
+      const result = await applicationService.create(context, parsed.data, profileEncryptionKey);
       return reply.code(201).send({ data: result });
     });
 
