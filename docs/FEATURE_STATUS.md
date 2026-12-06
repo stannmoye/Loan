@@ -45,13 +45,13 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 17 | Digital loan applications | NOT STARTED | No application domain identified. |
+| 17 | Digital loan applications | IN PROGRESS | Customer application API, exact-decimal request validation, published product/country/currency eligibility checks, immutable product-term snapshot, customer ownership filtering, submission/withdrawal and event history exist; staff review integration is now being added. Dynamic forms, complete workflow configuration and end-to-end acceptance remain. |
 | 18 | Dynamic application forms | NOT STARTED | No versioned form builder. |
 | 19 | Application tracking | IN PROGRESS | Customer portal includes a synthetic sample journey and staged timeline with direct navigation. No authoritative application domain, workflow API, event history or authenticated customer tracking exists. |
 | 20 | Configurable workflow stages | NOT STARTED | Product approval workflow is not a general application workflow builder. |
 | 21 | Customer-specific workflows | NOT STARTED | No per-customer workflow instance. |
 | 22 | Document collection and resubmission | NOT STARTED | No secure document lifecycle. |
-| 23 | Application verification and review | NOT STARTED | No application review/verification workspace. |
+| 23 | Application verification and review | IN PROGRESS | Permission-protected staff queue/detail/transition API added on `codex/loan-workflow-engine`; transitions require reasons and write transactional application timeline and audit events. CI and MySQL verification are pending; secure document review, evidence validation and full admin UI remain. |
 | 24 | Application decisions and appeals | NOT STARTED | Product approval decisions do not implement customer application decisions/appeals. |
 
 ## D. KYC, credit and risk
@@ -134,3 +134,6 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | 2026-11-19 | Stage 2 customer identity and account foundation on PR #1 | IN PROGRESS: customer onboarding/profile/session APIs, provider-specific RS256 token validation, encrypted profile storage, versioned consent records, local session revocation and security/audit events added. External identity provider and production configuration are intentionally absent. |
 | 2026-11-19 | Customer identity hardening | IN PROGRESS: required `iat`, five-second clock tolerance and 15-minute maximum token lifetime added; profile/consent APIs tested; audit metadata no longer stores provider issuer; MySQL migration 004 enforces case-sensitive issuer/subject identifiers. The exact-head migration/integration CI is still running and must pass before verification evidence is upgraded. |
+
+
+| 2026-12-06 | Staff customer-application review API on `codex/loan-workflow-engine` | IMPLEMENTED, VALIDATION PENDING: permission-protected queue/detail routes, constrained staff transitions, reason capture, transactional status/audit writes and domain tests added. No CI result yet; do not merge or mark the stage complete until build, Vitest, static and MySQL CI pass. |
