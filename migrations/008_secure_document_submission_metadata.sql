@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS application_document_submissions (
   CONSTRAINT fk_document_submission_request_owner FOREIGN KEY (document_request_id, application_id, customer_id)
     REFERENCES application_document_requests(id, application_id, customer_id) ON DELETE RESTRICT,
   INDEX idx_document_submission_customer (customer_id, application_id, document_request_id, revision_number),
-  INDEX idx_document_submission_review (scan_status, review_status, uploaded_at)
+  INDEX idx_document_submission_review (scan_status, review_status, uploaded_at),
+  INDEX idx_document_submission_expiry (upload_status, upload_expires_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS application_document_submission_events (
