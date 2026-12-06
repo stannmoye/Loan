@@ -1,29 +1,53 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
-import { applicationFormAdminRoutes } from '../src/routes/application-form-admin.js';
+import { buildApplicationFormAdminRoutes, type ApplicationFormAdminRouteService } from '../src/routes/application-form-admin.js';
+
+const formDraft = {
+  code: 'customer-loan-application',
+  title: 'Loan application details',
+  description: 'Provide details for this application.',
+  fields: [{ code: 'loan_purpose', label: 'Loan purpose', type: 'select', required: true, options: ['Education', 'Business'] }],
+};
+
+function makeApp() {
+  const service = {
+    list: vi.fn(async () => []),
+    create: vi.fn(async (input, actorId) => ({ id: 9, code: input.code, version: 2, actorId })),
+    activate: vi.fn(async (id, actorId) => ({ id, active: true, actorId })),
+  } as unknown as ApplicationFormAdminRouteService;
+  const authorize = vi.fn(async (_request: FastifyRequest, permission: string) => 'staff-reviewer');
+  const app = Fastify({ logger: false });
+  app.register(buildApplicationFormAdminRoutes({ service, authorize }));
+  return { app, service, authorize };
+}
 
 describe('application form administration routes', () => {
-  it('uses separate write and publish permissions', async () => {
-    const permissions: string[] = [];
-    const app = Fastify({ logger: false });
-    // Exercise route permission contracts without a live identity provider.
-    const authorize = vi.fn(async (_request, permission: string) => {
-      permissions.push(permission);
-      return 'staff-reviewer';
-    });
-    const routes = applicationFormAdminRoutes;
-    void authorize;
-    void routes;
+  it('separates form editing from publishing permissions', async () => {
+    const { app, authorize } = makeApp();
+    await app.ready();
+    await app.inject({ method: 'GET', url: '/api/v1/admin/application-forms' });
+    await app.inject({ method: 'POST', url: '/api/v1/admin/application-forms/9/activate' });
+    expect(authorize.mock.calls.map((call) => call[1])).toEqual(['application_forms:write', 'application_forms:publish']);
     await app.close();
-    expect(permissions).toEqual([]);
   });
 
-  it('rejects malformed form definitions before persistence', async () => {
-    const app = Fastify({ logger: false });
-    await app.register(applicationFormAdminRoutes);
+  it('validates form drafts before calling the service', async () => {
+    const { app, service } = makeApp();
     await app.ready();
-    const response = await app.inject({ method: 'POST', url: '/api/v1/admin/application-forms', payload: { code: 'invalid' } });
-    expect(response.statusCode).toBe(401);
+    const invalid = await app.inject({ method: 'POST', url: '/api/v1/admin/application-forms', payload: { code: 'invalid' } });
+    const valid = await app.inject({ method: 'POST', url: '/api/v1/admin/application-forms', payload: formDraft });
+    expect(invalid.statusCode).toBe(400);
+    expect(valid.statusCode).toBe(201);
+    expect(service.create).toHaveBeenCalledWith(formDraft, 'staff-reviewer');
+    await app.close();
+  });
+
+  it('rejects malformed form identifiers before activation', async () => {
+    const { app, service } = makeApp();
+    await app.ready();
+    const response = await app.inject({ method: 'POST', url: '/api/v1/admin/application-forms/not-a-number/activate' });
+    expect(response.statusCode).toBe(400);
+    expect(service.activate).not.toHaveBeenCalled();
     await app.close();
   });
 });
