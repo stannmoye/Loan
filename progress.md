@@ -719,3 +719,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The backend build passed on the prior document-adapter head, but two route assertions failed because the route builder explicitly forwarded optional provider arguments as `undefined` after the injection seam was added.
 - Updated the staff scan-retry and download-grant assertions to include those optional arguments. The portal type-check and interaction tests passed on that same head; browser checks were still running.
 - The latest route/provider-injection changes need a fresh exact-head backend and portal run.
+
+
+### CI feedback — staff actor fixture correction
+
+- The backend build passed on the provider-injection head, but two staff document route tests expected the wrong fixture actor string. The route correctly supplied `staff-reviewer-1`; both assertions now match the authenticated test actor.
+- Portal CI passed type-check and interaction tests on that earlier head; its browser/device checks were still in progress. A new exact-head run is required after the test correction and subsequent document lifecycle changes.
