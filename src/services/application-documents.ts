@@ -103,8 +103,12 @@ export async function completeCustomerDocumentUpload(
     await pool.execute("UPDATE application_document_submissions SET upload_status = 'expired' WHERE id = ? AND upload_status = 'pending_upload'", [submissionId]);
     throw new ApplicationDocumentError('The upload grant has expired; request a new upload link', 410);
   }
-  const object = await storage.verifyUploadedObject(String(submission.storage_key));
+  const object = await storage.finalizeUploadedObject(String(submission.storage_key));
   if (!object) throw new ApplicationDocumentError('The uploaded object could not be found', 422);
+  const expectedPrefix = `customers/${context.customerId}/applications/${applicationId}/documents/${requestId}/`;
+  if (!object.immutableStorageKey.startsWith(expectedPrefix)) {
+    throw new ApplicationDocumentError('Storage provider finalized the document outside its customer scope', 422);
+  }
   if (!/^[a-fA-F0-9]{64}$/.test(object.sha256 ?? '')) {
     throw new ApplicationDocumentError('Storage provider did not return a verifiable SHA-256 checksum', 422);
   }
@@ -114,7 +118,7 @@ export async function completeCustomerDocumentUpload(
   if (submission.sha256 && object.sha256?.toLowerCase() !== String(submission.sha256).toLowerCase()) {
     throw new ApplicationDocumentError('Uploaded file checksum does not match the declared checksum', 422);
   }
-  const scanStatus = await scanner.scan(String(submission.storage_key));
+  const scanStatus = await scanner.scan(object.immutableStorageKey);
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -129,9 +133,9 @@ export async function completeCustomerDocumentUpload(
     const requestStatus = scanStatus === 'clean' ? 'uploaded' : scanStatus === 'infected' ? 'rejected' : 'uploaded_pending_scan';
     await connection.execute(
       `UPDATE application_document_submissions
-          SET upload_status = ?, scan_status = ?, sha256 = COALESCE(sha256, ?), uploaded_at = CURRENT_TIMESTAMP(6)
+          SET storage_key = ?, upload_status = ?, scan_status = ?, sha256 = COALESCE(sha256, ?), uploaded_at = CURRENT_TIMESTAMP(6)
         WHERE id = ?`,
-      [uploadStatus, scanStatus, object.sha256?.toLowerCase() ?? null, submissionId],
+      [object.immutableStorageKey, uploadStatus, scanStatus, object.sha256?.toLowerCase() ?? null, submissionId],
     );
     await connection.execute(
       'UPDATE application_document_requests SET status = ? WHERE id = ? AND customer_id = ?',
