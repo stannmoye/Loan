@@ -579,3 +579,14 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Extended the MySQL 8.4 integration suite to create a synthetic customer application, persist its submission and staff-review timeline events, update its state, link the staff action to the general audit table, and reject a timeline event whose customer does not own the application.
 - The new MySQL integration increment is committed as `b10ddec1319a37f550a66235f4d50ddbd45b619a`. Its exact-head CI run is pending; the earlier green run does not include this new integration test.
 - No production customer data is used by the new integration coverage; its records are synthetic and transactionally rolled back.
+
+
+## 2026-12-06 — Structured application document-request workflow foundation
+
+- Added migration `006_customer_application_document_requests.sql` for customer-owned, staff-requested evidence requirements with constrained lifecycle states, request/review metadata and composite application/customer ownership enforcement.
+- Added strict document-request input validation and a permission-protected staff endpoint: `POST /api/v1/admin/customer-applications/:applicationId/document-requests`.
+- Added a transactional service that locks the application, permits requests only during submitted/under-review/awaiting-documents states, creates the requirement, moves the application to `awaiting_documents`, and writes both application timeline and general audit events.
+- Staff application detail now includes structured document requests.
+- Added Fastify route tests and MySQL 8.4 integration coverage for request validation, authenticated staff attribution, document ownership and application status/timeline changes.
+- CI runs for the document-request commits are in progress; no green result is claimed until the latest branch head completes.
+- Important boundary: this is the structured request/metadata foundation only. Binary uploads, malware scanning, object storage, signed URLs, authenticity checks, staff document review and customer resubmission are not yet implemented or enabled.
