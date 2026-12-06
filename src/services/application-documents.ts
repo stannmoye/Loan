@@ -1,0 +1,216 @@
+import { randomUUID } from 'node:crypto';
+import type { RowDataPacket } from 'mysql2/promise';
+import type { CustomerContext } from './customer-identity.js';
+import { pool } from '../db/pool.js';
+import type { DocumentReviewInput, DocumentUploadRequestInput } from '../domain/application-document.js';
+import {
+  documentScanner,
+  documentStorageProvider,
+  type DocumentScanner,
+  type DocumentStorageProvider,
+} from './document-storage.js';
+
+export class ApplicationDocumentError extends Error {
+  readonly statusCode: number;
+  constructor(message: string, statusCode = 409) {
+    super(message);
+    this.name = 'ApplicationDocumentError';
+    this.statusCode = statusCode;
+  }
+}
+
+function safeFileName(value: string): string {
+  return value.replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 255);
+}
+
+export async function createCustomerDocumentUploadGrant(
+  context: CustomerContext,
+  applicationId: string,
+  requestId: string,
+  input: DocumentUploadRequestInput,
+  storage: DocumentStorageProvider = documentStorageProvider,
+) {
+  const [requests] = await pool.execute<RowDataPacket[]>(
+    `SELECT r.id, r.status, a.status AS application_status
+       FROM application_document_requests r
+       JOIN customer_loan_applications a ON a.id = r.application_id
+      WHERE r.id = ? AND r.application_id = ? AND r.customer_id = ? LIMIT 1`,
+    [requestId, applicationId, context.customerId],
+  );
+  const request = requests[0];
+  if (!request) throw new ApplicationDocumentError('Document request not found', 404);
+  if (request.application_status !== 'awaiting_documents') {
+    throw new ApplicationDocumentError('The application is not accepting requested documents', 409);
+  }
+  if (!['requested', 'rejected'].includes(String(request.status))) {
+    throw new ApplicationDocumentError('This document request is not ready for another upload', 409);
+  }
+  const [versions] = await pool.execute<RowDataPacket[]>(
+    'SELECT COALESCE(MAX(revision_number), 0) AS latest_revision FROM application_document_submissions WHERE document_request_id = ?',
+    [requestId],
+  );
+  const revisionNumber = Number(versions[0]?.latest_revision ?? 0) + 1;
+  const submissionId = randomUUID();
+  const storageKey = `customers/${context.customerId}/applications/${applicationId}/documents/${requestId}/${submissionId}`;
+  const grant = await storage.createUploadGrant({
+    storageKey,
+    contentType: input.contentType,
+    expiresInSeconds: 600,
+  });
+  await pool.execute(
+    `INSERT INTO application_document_submissions
+      (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+       original_filename, mime_type, size_bytes, sha256, upload_status, scan_status, review_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_upload', 'pending', 'pending')`,
+    [submissionId, requestId, applicationId, context.customerId, revisionNumber, storageKey,
+      safeFileName(input.fileName), input.contentType, input.sizeBytes, input.sha256?.toLowerCase() ?? null],
+  );
+  return { submissionId, revisionNumber, upload: grant };
+}
+
+export async function completeCustomerDocumentUpload(
+  context: CustomerContext,
+  applicationId: string,
+  requestId: string,
+  submissionId: string,
+  storage: DocumentStorageProvider = documentStorageProvider,
+  scanner: DocumentScanner = documentScanner,
+) {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT id, storage_key, mime_type, size_bytes, sha256, upload_status
+       FROM application_document_submissions
+      WHERE id = ? AND document_request_id = ? AND application_id = ? AND customer_id = ? LIMIT 1`,
+    [submissionId, requestId, applicationId, context.customerId],
+  );
+  const submission = rows[0];
+  if (!submission) throw new ApplicationDocumentError('Document submission not found', 404);
+  if (submission.upload_status !== 'pending_upload') throw new ApplicationDocumentError('This upload is no longer pending', 409);
+  const object = await storage.verifyUploadedObject(String(submission.storage_key));
+  if (!object) throw new ApplicationDocumentError('The uploaded object could not be found', 422);
+  if (object.contentType !== submission.mime_type || object.sizeBytes !== Number(submission.size_bytes)) {
+    throw new ApplicationDocumentError('Uploaded file metadata does not match the authorized upload', 422);
+  }
+  if (submission.sha256 && object.sha256?.toLowerCase() !== String(submission.sha256).toLowerCase()) {
+    throw new ApplicationDocumentError('Uploaded file checksum does not match the declared checksum', 422);
+  }
+  const scanStatus = await scanner.scan(String(submission.storage_key));
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [locked] = await connection.execute<RowDataPacket[]>(
+      'SELECT upload_status FROM application_document_submissions WHERE id = ? AND customer_id = ? FOR UPDATE',
+      [submissionId, context.customerId],
+    );
+    if (!locked[0] || locked[0].upload_status !== 'pending_upload') {
+      throw new ApplicationDocumentError('Upload state changed; refresh and retry', 409);
+    }
+    const uploadStatus = 'uploaded';
+    const requestStatus = scanStatus === 'clean' ? 'uploaded' : scanStatus === 'infected' ? 'rejected' : 'uploaded_pending_scan';
+    await connection.execute(
+      `UPDATE application_document_submissions
+          SET upload_status = ?, scan_status = ?, sha256 = COALESCE(sha256, ?), uploaded_at = CURRENT_TIMESTAMP(6)
+        WHERE id = ?`,
+      [uploadStatus, scanStatus, object.sha256?.toLowerCase() ?? null, submissionId],
+    );
+    await connection.execute(
+      'UPDATE application_document_requests SET status = ? WHERE id = ? AND customer_id = ?',
+      [requestStatus, requestId, context.customerId],
+    );
+    const eventType = scanStatus === 'clean' ? 'document.uploaded_and_scanned' :
+      scanStatus === 'infected' ? 'document.scan_rejected' : 'document.uploaded_scan_pending';
+    await connection.execute(
+      `INSERT INTO application_document_submission_events
+        (submission_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'customer', ?, ?, ?)`,
+      [submissionId, `customer:${context.customerId}`, eventType,
+        scanStatus === 'unavailable' ? 'Upload metadata verified; malware scan provider unavailable' : 'Upload metadata verified and scan result recorded'],
+    );
+    await connection.execute(
+      `INSERT INTO application_document_request_events
+        (document_request_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'customer', ?, ?, ?)`,
+      [requestId, `customer:${context.customerId}`, eventType, 'Customer completed document upload'],
+    );
+    await connection.commit();
+    return { submissionId, uploadStatus, scanStatus, requestStatus };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function reviewApplicationDocumentSubmission(
+  submissionId: string,
+  actorId: string,
+  input: DocumentReviewInput,
+) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id, document_request_id, application_id, customer_id, scan_status, upload_status, review_status
+         FROM application_document_submissions WHERE id = ? FOR UPDATE`,
+      [submissionId],
+    );
+    const submission = rows[0];
+    if (!submission) throw new ApplicationDocumentError('Document submission not found', 404);
+    if (submission.upload_status !== 'uploaded' || submission.scan_status !== 'clean') {
+      throw new ApplicationDocumentError('A clean malware scan is required before staff review', 409);
+    }
+    if (submission.review_status !== 'pending') throw new ApplicationDocumentError('This document revision has already been reviewed', 409);
+    await connection.execute(
+      `UPDATE application_document_submissions
+          SET review_status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP(6), review_reason = ?
+        WHERE id = ?`,
+      [input.decision, actorId, input.reason, submissionId],
+    );
+    await connection.execute(
+      'UPDATE application_document_requests SET status = ? WHERE id = ?',
+      [input.decision, submission.document_request_id],
+    );
+    await connection.execute(
+      `INSERT INTO application_document_submission_events
+        (submission_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'staff', ?, ?, ?)`,
+      [submissionId, actorId, `document.review_${input.decision}`, input.reason],
+    );
+    await connection.execute(
+      `INSERT INTO application_document_request_events
+        (document_request_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'staff', ?, ?, ?)`,
+      [submission.document_request_id, actorId, `document.review_${input.decision}`, input.reason],
+    );
+    await connection.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES (?, ?, 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'decision', ?, 'reason', ?))`,
+      [actorId, `staff.document.review_${input.decision}`, submissionId, submission.application_id, input.decision, input.reason],
+    );
+    await connection.commit();
+    return { submissionId, decision: input.decision, reviewed: true };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function createCustomerDocumentDownloadGrant(
+  context: CustomerContext,
+  applicationId: string,
+  requestId: string,
+  submissionId: string,
+  storage: DocumentStorageProvider = documentStorageProvider,
+) {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT storage_key FROM application_document_submissions
+      WHERE id = ? AND document_request_id = ? AND application_id = ? AND customer_id = ?
+        AND upload_status = 'uploaded' AND scan_status = 'clean' AND review_status = 'accepted'
+      LIMIT 1`,
+    [submissionId, requestId, applicationId, context.customerId],
+  );
+  if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available for download', 404);
+  return storage.createDownloadGrant(String(rows[0].storage_key), 300);
+}
