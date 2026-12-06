@@ -13,20 +13,31 @@ const formFieldSchema = z.discriminatedUnion('type', [
   z.object({ ...fieldBase, type: z.literal('boolean') }).strict(),
 ]);
 
-export const applicationFormDefinitionSchema = z.object({
+const applicationFormDefinitionBaseSchema = z.object({
   code: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/),
   version: z.number().int().positive(),
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().max(1000),
   fields: z.array(formFieldSchema).min(1).max(30),
-}).strict().superRefine((form, context) => {
+}).strict();
+
+function requireUniqueFieldCodes(
+  form: { fields: Array<{ code: string }> },
+  context: z.RefinementCtx,
+) {
   const codes = form.fields.map((field) => field.code);
   if (new Set(codes).size !== codes.length) {
     context.addIssue({ code: 'custom', path: ['fields'], message: 'Form field codes must be unique' });
   }
-});
+}
+
+export const applicationFormDefinitionSchema = applicationFormDefinitionBaseSchema.superRefine(requireUniqueFieldCodes);
+export const applicationFormDraftSchema = applicationFormDefinitionBaseSchema
+  .omit({ version: true })
+  .superRefine(requireUniqueFieldCodes);
 
 export type ApplicationFormDefinition = z.infer<typeof applicationFormDefinitionSchema>;
+export type ApplicationFormDraftInput = z.infer<typeof applicationFormDraftSchema>;
 
 export function validateApplicationFormAnswers(definition: unknown, answers: unknown): { success: true; data: Record<string, unknown> } | { success: false; errors: string[] } {
   const parsedDefinition = applicationFormDefinitionSchema.safeParse(definition);
@@ -39,6 +50,7 @@ export function validateApplicationFormAnswers(definition: unknown, answers: unk
   const unknownFields = Object.keys(values).filter((key) => !allowed.has(key));
   if (unknownFields.length) return { success: false, errors: ['Unknown form fields: ' + unknownFields.join(', ')] };
   const errors: string[] = [];
+  const normalized: Record<string, unknown> = {};
   for (const field of parsedDefinition.data.fields) {
     const value = values[field.code];
     if (value === undefined || value === null || value === '') {
@@ -48,15 +60,17 @@ export function validateApplicationFormAnswers(definition: unknown, answers: unk
     if (field.type === 'text' || field.type === 'textarea') {
       if (typeof value !== 'string' || value.trim().length > field.maxLength || value.trim().length === 0) {
         errors.push(field.label + ' must be valid text of at most ' + field.maxLength + ' characters');
+      } else {
+        normalized[field.code] = value.trim();
       }
     } else if (field.type === 'select') {
       if (typeof value !== 'string' || !field.options.includes(value)) errors.push(field.label + ' has an unsupported selection');
+      else normalized[field.code] = value;
     } else if (typeof value !== 'boolean') {
       errors.push(field.label + ' must be true or false');
+    } else {
+      normalized[field.code] = value;
     }
   }
-  return errors.length ? { success: false, errors } : { success: true, data: values };
+  return errors.length ? { success: false, errors } : { success: true, data: normalized };
 }
-
-export const applicationFormDraftSchema = applicationFormDefinitionSchema.omit({ version: true });
-export type ApplicationFormDraftInput = z.infer<typeof applicationFormDraftSchema>;
