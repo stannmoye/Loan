@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
 import { pool } from '../db/pool.js';
 import type { CustomerContext } from './customer-identity.js';
 import { applicationFormDefinitionSchema, validateApplicationFormAnswers } from '../domain/application-form.js';
