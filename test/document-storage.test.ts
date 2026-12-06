@@ -97,4 +97,14 @@ describe('server filesystem document storage', () => {
     expect(() => assertSecureGrantUrl('https://storage.example/upload?signature=valid', expiry, 300)).not.toThrow();
   });
 
+
+
+  it('refuses upload grants when the configured disk reserve cannot be maintained', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, Number.MAX_SAFE_INTEGER);
+    await expect(storage.createUploadGrant({
+      storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
+    })).rejects.toMatchObject({ statusCode: 503 });
+  });
+
 });
