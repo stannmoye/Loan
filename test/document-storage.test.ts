@@ -173,4 +173,20 @@ describe('server filesystem document storage', () => {
     });
   });
 
+
+
+  it('rejects ciphertext whose AES-GCM authentication tag no longer matches', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await storage.finalizeUploadedObject(storageKey);
+    const filePath = path.join(root, 'objects', ...storageKey.split('/'));
+    const ciphertext = await readFile(filePath);
+    ciphertext[ciphertext.length - 1] ^= 0xff;
+    await chmod(filePath, 0o600);
+    await writeFile(filePath, ciphertext);
+    await chmod(filePath, 0o400);
+    await expect(storage.readStoredObject(storageKey)).resolves.toBeNull();
+  });
+
 });
