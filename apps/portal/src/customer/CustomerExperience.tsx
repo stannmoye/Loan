@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowRight, ArrowUpRight, BellRing, BookOpen, Check, CheckCircle2,
+  ArrowRight, ArrowUpRight, BellRing, BookOpen, Check, CheckCircle2, Download,
   ChevronDown, CircleHelp, FileCheck2, FileLock2, FileText,
   FolderCheck, Headphones, HeartHandshake, Info, LockKeyhole, MessageCircle,
   Search, ShieldCheck, Sparkles, UploadCloud, UserRound, WalletCards, X, CalendarDays, CircleDollarSign, ClipboardList, ReceiptText
@@ -518,6 +518,22 @@ function DocumentsCentre({ applicationApi, onNotice }: Pick<CustomerExperiencePr
     } finally { setBusyRequest(null); }
   }
 
+  async function downloadAcceptedDocument(applicationId: string, request: CustomerDocumentRequest) {
+    if (!applicationApi?.downloadApplicationDocument || !request.latest_submission_id) return;
+    try {
+      const blob = await applicationApi.downloadApplicationDocument(applicationId, request.id, request.latest_submission_id);
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = request.title.replace(/[^a-zA-Z0-9._-]/g, "_") + ".file";
+      link.rel = "noopener";
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Document download failed.");
+    }
+  }
+
   if (applicationApi) return <div className="customer-experience">
     <PageHeading eyebrow="DOCUMENT CENTRE" title="Your requested documents." description="Upload only files requested for your applications. Files are sent to the Loan server over your authenticated session." />
     <section className="server-document-panel" aria-live="polite">
@@ -531,7 +547,7 @@ function DocumentsCentre({ applicationApi, onNotice }: Pick<CustomerExperiencePr
         return <article className="server-document-request" key={request.id}>
           <div className="server-document-request-copy"><span>APPLICATION {applicationReference}</span><strong>{request.title}</strong><p>{request.instructions}</p><small>Status: {request.status.replaceAll("_", " ")}{request.latest_scan_status ? " · Scan: " + request.latest_scan_status : ""}</small></div>
           {canUpload && <div className="server-document-upload-control"><input aria-label={"Choose file for " + request.title} type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setSelectedFiles((current) => ({ ...current, [request.id]: event.target.files?.[0] as File }))} /><button disabled={!file || busyRequest === request.id || !applicationApi.uploadApplicationDocument} onClick={() => void uploadRequestedDocument(applicationId, request.id)}>{busyRequest === request.id ? "Uploading…" : "Upload securely"}</button></div>}
-          {!canUpload && <span className="server-document-status">{request.status === "accepted" ? "Accepted" : request.status === "uploaded_pending_scan" ? "Scanning pending" : request.status === "uploaded" ? "Under review" : "Not uploadable"}</span>}
+          {!canUpload && <div className="server-document-status-group"><span className="server-document-status">{request.status === "accepted" ? "Accepted" : request.status === "uploaded_pending_scan" ? "Scanning pending" : request.status === "uploaded" ? "Under review" : "Not uploadable"}</span>{request.status === "accepted" && request.latest_submission_id && applicationApi.downloadApplicationDocument && <button className="server-document-download" onClick={() => void downloadAcceptedDocument(applicationId, request)}><Download size={14} /> Download</button>}</div>}
         </article>;
       })}
       <p className="server-document-footnote">Maximum 10 MB per file. PDF, JPEG and PNG only. Uploads remain unavailable if server storage is not configured or the server cannot safely accept the file.</p>
