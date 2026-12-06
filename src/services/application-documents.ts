@@ -364,3 +364,58 @@ export async function rescanApplicationDocumentSubmission(
     connection.release();
   }
 }
+
+export async function expirePendingDocumentUploads(batchSize = 250) {
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
+    throw new ApplicationDocumentError('Expiry batch size must be between 1 and 1000', 400);
+  }
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id, document_request_id, customer_id
+         FROM application_document_submissions
+        WHERE upload_status = 'pending_upload'
+          AND upload_expires_at IS NOT NULL
+          AND upload_expires_at <= CURRENT_TIMESTAMP(6)
+        ORDER BY upload_expires_at, id
+        LIMIT ? FOR UPDATE SKIP LOCKED`,
+      [batchSize],
+    );
+    let expiredCount = 0;
+    for (const row of rows) {
+      const [updated] = await connection.execute<ResultSetHeader>(
+        "UPDATE application_document_submissions SET upload_status = 'expired' WHERE id = ? AND upload_status = 'pending_upload'",
+        [row.id],
+      );
+      if (updated.affectedRows !== 1) continue;
+      expiredCount += 1;
+      await connection.execute(
+        `INSERT INTO application_document_submission_events
+          (submission_id, actor_type, actor_id, event_type, reason)
+         VALUES (?, 'system', 'system:document-upload-expiry', 'document.upload_grant_expired', 'Short-lived upload grant expired before completion')`,
+        [row.id],
+      );
+      await connection.execute(
+        `INSERT INTO application_document_request_events
+          (document_request_id, actor_type, actor_id, event_type, reason)
+         VALUES (?, 'system', 'system:document-upload-expiry', 'document.upload_grant_expired', 'Short-lived upload grant expired before completion')`,
+        [row.document_request_id],
+      );
+    }
+    if (expiredCount > 0) {
+      await connection.execute(
+        `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+         VALUES ('system:document-upload-expiry', 'system.document.upload_grants_expired', 'application_document_submission_batch', ?, JSON_OBJECT('count', ?))`,
+        [randomUUID(), expiredCount],
+      );
+    }
+    await connection.commit();
+    return { expiredCount, scannedCount: rows.length };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
