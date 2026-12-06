@@ -298,10 +298,10 @@ export async function createStaffDocumentDownloadGrant(
   _storage: DocumentStorageProvider = documentStorageProvider,
 ) {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key FROM application_document_submissions
+    `SELECT storage_key FROM application_document_submissions
       WHERE id = ? AND document_request_id = ? AND application_id = ?
         AND upload_status = 'uploaded' AND scan_status = 'clean'
-      LIMIT 1\`,
+      LIMIT 1`,
     [submissionId, requestId, applicationId],
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available for staff review', 404);
@@ -312,8 +312,8 @@ export async function createStaffDocumentDownloadGrant(
     expiresAt: new Date(Date.now() + 300_000).toISOString(),
   };
   await pool.execute(
-    \`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
-     VALUES (?, 'staff.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))\`,
+    `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+     VALUES (?, 'staff.document.download_grant_created', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`,
     [actorId, submissionId, applicationId, requestId],
   );
   return grant;
@@ -448,9 +448,9 @@ export async function receiveCustomerDocumentUpload(
     throw new ApplicationDocumentError('Document must be between 1 byte and 10 MB', 413);
   }
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key, mime_type, size_bytes, upload_status, upload_expires_at
+    `SELECT storage_key, mime_type, size_bytes, upload_status, upload_expires_at
        FROM application_document_submissions
-      WHERE id = ? AND customer_id = ? LIMIT 1\`,
+      WHERE id = ? AND customer_id = ? LIMIT 1`,
     [submissionId, context.customerId],
   );
   const row = rows[0];
@@ -478,16 +478,16 @@ export async function getCustomerDocumentContent(
 ) {
   if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key, original_filename, mime_type, sha256, application_id, document_request_id
+    `SELECT storage_key, original_filename, mime_type, sha256, application_id, document_request_id
        FROM application_document_submissions
       WHERE id = ? AND customer_id = ? AND upload_status = 'uploaded'
-        AND scan_status = 'clean' AND review_status = 'accepted' LIMIT 1\`,
+        AND scan_status = 'clean' AND review_status = 'accepted' LIMIT 1`,
     [submissionId, context.customerId],
   );
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
   if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
-  await pool.execute(\`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'customer.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))\`, [\`customer:\${context.customerId}\`, submissionId, rows[0].application_id, rows[0].document_request_id]);
+  await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'customer.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [`customer:${context.customerId}`, submissionId, rows[0].application_id, rows[0].document_request_id]);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
 
@@ -500,15 +500,15 @@ export async function getStaffDocumentContent(
 ) {
   if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key, original_filename, mime_type, sha256
+    `SELECT storage_key, original_filename, mime_type, sha256
        FROM application_document_submissions
       WHERE id = ? AND application_id = ? AND document_request_id = ?
-        AND upload_status = 'uploaded' AND scan_status = 'clean' LIMIT 1\`,
+        AND upload_status = 'uploaded' AND scan_status = 'clean' LIMIT 1`,
     [submissionId, applicationId, requestId],
   );
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
   if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
-  await pool.execute(\`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'staff.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))\`, [actorId, submissionId, applicationId, requestId]);
+  await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'staff.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [actorId, submissionId, applicationId, requestId]);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
