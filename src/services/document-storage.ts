@@ -241,6 +241,6 @@ const storageRoot = env.DOCUMENT_STORAGE_ROOT ?? null;
 export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT, env.DOCUMENT_STORAGE_MIN_FREE_BYTES);
 export async function isDocumentStorageReady(): Promise<boolean> {
   if (!await documentStorageProvider.isReady()) return false;
-  return documentScanner.isReady();
+  return documentScanner.isReady ? documentScanner.isReady() : false;
 }
 export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, env.DOCUMENT_SCANNER_COMMAND);
