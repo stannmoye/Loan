@@ -797,3 +797,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added storage unit tests for private mode, path traversal, signature spoofing, immutable object behavior and missing-root fail-closed behavior; added portal upload client test.
 - Added `Dockerfile.api` and `deploy/docker-compose.api.example.yml` with separate persistent document and ClamAV database volumes. Host-level volume encryption, durable backup/restore, virus database freshness and staging/retention schedules remain deployment responsibilities.
 - Configured `DOCUMENT_STORAGE_ROOT` and `DOCUMENT_SCANNER_COMMAND`. No production volume or identity provider has been configured from this repository session. Exact-head backend/portal CI and API image build are pending.
+
+
+### Implementation follow-up — mounted-volume guard, quarantine and operational scheduling
+
+- Added production `DOCUMENT_STORAGE_REQUIRE_MOUNT=true` enforcement: storage refuses a non-mounted path, and `/ready` returns 503 until the configured document root is an exact writable mount point. Docker image and Compose example require the mount and health-check `/ready`.
+- Added a private quarantine namespace for malware-positive documents. Normal object retrieval cannot read quarantined files; quarantine failures are audited. Actual customer/staff content retrieval now rechecks SHA-256 and writes a download audit event.
+- Expiry processing now removes abandoned staging files and audits cleanup failures. Added a host crontab example for ten-minute expiry cleanup and daily ClamAV signature refresh; production must install and adapt it.
+- Added API Docker image build to Stage 1 CI, same-origin portal upload/download tests, storage mount/path/signature/immutability/quarantine tests, authenticated route checks, `.dockerignore`, and local document-storage ignore rules.
+- First exact-head backend run on an earlier revision passed TypeScript build, API image build and startup smoke but found one incorrect expectation in the new immutable-object test (85 tests: 84 passed, 1 failed). Corrected the test to assert that the final hard-link operation rejects overwrite; reruns are in progress. Portal type-check/build and interaction tests passed on that earlier revision; browser checks were still underway.
