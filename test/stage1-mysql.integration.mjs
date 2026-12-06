@@ -46,6 +46,26 @@ try {
   );
   assert.equal(Number(productionGuard.total), 1, 'production KYC provider attempts must remain unavailable until provider acceptance');
 
+  const [[underwritingTables]] = await db.query(
+    `SELECT COUNT(*) AS total FROM information_schema.tables
+      WHERE table_schema = DATABASE()
+        AND table_name IN ('manual_underwriting_cases','manual_underwriting_case_events','manual_underwriting_recommendations')`,
+  );
+  assert.equal(Number(underwritingTables.total), 3, 'manual underwriting case and recommendation tables must be migrated');
+  const [[underwritingIndex]] = await db.query(
+    `SELECT COUNT(*) AS total FROM information_schema.statistics
+      WHERE table_schema = DATABASE() AND table_name = 'manual_underwriting_cases'
+        AND index_name = 'uq_underwriting_active_application' AND non_unique = 0`,
+  );
+  assert.equal(Number(underwritingIndex.total), 1, 'only one active manual underwriting case per application must be enforced');
+  const [[recommendationColumn]] = await db.query(
+    `SELECT column_type FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'manual_underwriting_recommendations'
+        AND column_name = 'recommendation'`,
+  );
+  assert.ok(recommendationColumn.column_type.includes('further_human_review'));
+  assert.ok(!recommendationColumn.column_type.includes('approve'), 'underwriting recommendation enum must not contain approval decisions');
+
   const [[category]] = await db.query("SELECT id FROM loan_categories WHERE code = 'personal-consumer'");
   const [[type]] = await db.query("SELECT id FROM loan_product_types WHERE code = 'personal-loan' AND category_id = ?", [category.id]);
   const [productResult] = await db.execute(
@@ -237,6 +257,32 @@ try {
          application_form_definition_id, application_form_snapshot, submitted_at)
        VALUES (?, ?, ?, ?, 'submitted', '250.0000', 'USD', 90, JSON_OBJECT('version',1), 'ci-declaration-v1', ?, ?, CURRENT_TIMESTAMP(6))`,
       [applicationId, workflowCustomerId, productId, version.id, formDefinition.id, JSON.stringify(formDefinition.definition_json)],
+    );
+
+    const underwritingCaseId = randomUUID();
+    await db.execute(
+      `INSERT INTO manual_underwriting_cases
+        (id, application_id, customer_id, status, opened_by, opened_reason)
+       VALUES (?, ?, ?, 'pending', 'ci-underwriting-maker', 'Synthetic independent underwriting review')`,
+      [underwritingCaseId, applicationId, workflowCustomerId],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO manual_underwriting_cases
+          (id, application_id, customer_id, status, opened_by, opened_reason)
+         VALUES (?, ?, ?, 'pending', 'ci-underwriting-maker-2', 'Duplicate active underwriting review')`,
+        [randomUUID(), applicationId, workflowCustomerId],
+      ),
+      'a second active manual underwriting case for the same application',
+    );
+    await db.execute(
+      `INSERT INTO manual_underwriting_recommendations
+        (id, case_id, application_id, customer_id, revision_number, reviewer_id,
+         recommendation, rationale, evidence_summary)
+       VALUES (?, ?, ?, ?, 1, 'ci-independent-reviewer', 'further_human_review',
+         'Additional human review is required for the synthetic test case.',
+         'Synthetic integration evidence summary only.')`,
+      [randomUUID(), underwritingCaseId, applicationId, workflowCustomerId],
     );
 
     const kycCaseId = randomUUID();
@@ -462,7 +508,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints, scan-gated document metadata and KYC active-case/provider safety constraints.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints, scan-gated document metadata and KYC active-case/provider safety constraints and manual underwriting single-active-case/non-approval recommendation constraints.');
 } finally {
   await db.end();
 }
