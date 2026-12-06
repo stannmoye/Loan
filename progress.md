@@ -876,3 +876,79 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Portal CI passed on the same commit: type-check/build, customer interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
 - The new `verify-document-storage` production job compiled successfully as part of the backend build. It checks active and quarantined encrypted objects against database MIME type, byte length and SHA-256 after restore.
 - A later change updated only `docs/FEATURE_STATUS.md`; no source or deployment files changed after the verified code head.
+
+
+## 2026-12-06 — Stage 7 verification foundation (CI pending)
+
+### Implemented on `feat/stage-7-verification-risk`
+
+- Added migration `009_application_verification_cases.sql` for application/customer-owned verification cases, provider-result provenance, manual review history and case events.
+- Added database-level composite foreign keys so document-authenticity cases can reference only a document submission belonging to the same application and customer.
+- Added typed verification contracts for identity, document authenticity, income, employment and bank-account checks, plus a deliberately unconfigured provider adapter.
+- Added staff verification queue, case creation/detail, provider-check and human-review endpoints. Provider-check and human-decision actions require separate permissions.
+- Enforced maker-checker in the service: the case creator cannot review their own case. Provider outcomes never finalize a case; non-unavailable results require human review.
+- Provider references are hashed, provider free-text is not persisted, and result summaries are server-authored. Raw identity data and document bytes are not passed through this provider-result contract.
+- Added route/domain tests and extended MySQL integration coverage for owner constraints, document linkage, provider-unavailable provenance and separate reviewer history.
+- Updated feature evidence for features 25 and 26. Credit scoring, automated risk assessment, fraud detection, manual underwriting and risk profiles remain unimplemented.
+
+### Safety boundaries
+
+- No identity or document-authenticity provider is configured. The default adapter returns `unconfigured` / `unavailable`; it cannot report success.
+- No credit, underwriting, application approval, decline, funding, payment or ledger state is changed by verification outcomes.
+- PR #3 is a draft stacked on PR #2 and targets `feat/stage-6-application-workflow`. Neither PR is merged.
+
+### Verification
+
+- Exact-head CI is pending. Required checks: TypeScript build, unit/route tests, migrations 001–009, MySQL 8.4 integration, static checks, portal build and browser QA.
+
+
+### Stage 7 verification foundation — exact-head CI passed
+
+- Exact feature-head commit `f92852e` passed backend CI: TypeScript build, production API image build, private-storage Compose validation, API startup/auth/readiness smoke, 105 unit tests across 17 files, static checks, migrations 001–009, database seed and MySQL 8.4 integration.
+- MySQL integration specifically passed the new verification case/application/customer ownership, linked-document ownership, provider-unavailable result provenance and independent reviewer history checks.
+- No provider integration is configured. Provider checks are deliberately unavailable by default, and all positive provider outcomes remain subject to human review.
+- Portal source was unchanged in this Stage 7 increment; the Stage 6 portal CI evidence remains tied to its previously verified source head.
+- The branch workflow filter was extended to run CI for stacked stage branches. PR #3 remains draft and targets the unmerged Stage 6 feature branch; no PR was merged.
+
+
+### Stage 7 risk-policy versioning increment (CI pending)
+
+- Added migration `010_application_risk_policy_versions.sql` with versioned draft/published/superseded policy definitions, canonical definition hash, a unique active-version key and a database maker-checker constraint.
+- Added strict advisory-only policy schemas: unique signal codes, integer basis-point weights totaling exactly 10,000, ordered risk thresholds and an explicit `advisory_only` decision mode.
+- Added policy version listing, serialized draft creation using a bounded MySQL advisory lock, immutable definition/hash persistence, and independent-checker publication that supersedes the prior version atomically.
+- Added separate `risk_policies:write` and `risk_policies:publish` permissions, route/domain tests, and MySQL integration checks for self-publication rejection, version supersession, one active version and invalid hashes.
+- This is policy configuration only. It does not calculate a score, classify a customer, estimate affordability or decide a loan. Credit data sources remain unconfigured.
+
+
+### Risk policy versioning — exact-head CI passed; provider timeout hardening added afterward
+
+- Commit `3339a0c` passed backend CI: TypeScript build, production API image, Compose validation, API startup/auth/readiness smoke, 113 unit tests across 19 files, static checks, migrations 001–010, seed and MySQL 8.4 integration.
+- MySQL integration passed risk policy self-publication rejection, version supersession, single-published-version uniqueness and invalid definition-hash checks.
+- After that verified commit, provider adapters were given an abort signal and a 15-second timeout. The timeout hardening requires a final exact-head rerun; it does not configure or activate any provider.
+
+
+### Stacked Stage 6 CI rerun
+
+- The Stage 6 base branch workflow-filter update passed both Stage 1 CI and Portal CI on commit `14a4de8`; the feature branch remains draft and unmerged.
+
+
+### Stage 7 operations portal increment (CI pending)
+
+- Added a typed administrator operations API client for verification queues, case detail/create, provider checks, human reviews and risk policy versions/drafts/publication. Requests obtain a fresh injected admin token, use HTTPS except loopback development, omit cookies, disable caching and reject redirects.
+- Added a dedicated responsive KYC & verification workspace in the existing Operations navigation without changing the customer portal structure. It supports server-backed case queues, linked document references, provider result history, independent human review and advisory risk-policy version management.
+- The disconnected state explicitly shows that no administrator identity provider/token callback is configured and does not load fabricated customer cases. The default app preview does not instantiate the adapter.
+- Added API client tests, workspace interaction tests and navigation coverage for the safe disconnected state. Portal build, component tests and desktop/mobile browser QA are pending exact-head CI.
+
+
+### Stage 7 operations portal — exact-head CI passed
+
+- Code head `ba44def` passed backend CI: TypeScript build, production API image, Compose validation, API startup/auth/readiness smoke, 113 unit tests across 19 files, static checks, migrations 001–010, seed and MySQL 8.4 integration.
+- Portal CI passed on the same code head: type-check/build, 36 component/API tests across 5 files, production deployment image build, 9 Playwright desktop/mobile checks and QA artifact upload.
+- Portal changes include the authenticated operations API client, verification queue/detail/create/provider-check/manual-review UI, advisory risk policy version listing/draft creation/publication UI, and a safe disconnected state when no admin identity callback is configured.
+- Subsequent commits update documentation only; no source, migration, test or deployment code changed after `ba44def`.
+
+
+### Risk policy integrity hardening (CI pending)
+
+- Risk policy list/read and publication now re-parse the stored JSON against the strict schema, verify the policy code matches the definition and recompute the canonical SHA-256 digest. Tampered or invalid definitions fail closed with a service-unavailable error.
+- Added regression tests for altered policy content, mismatched policy codes and successful canonical integrity verification.

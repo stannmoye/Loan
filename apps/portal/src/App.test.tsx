@@ -22,4 +22,14 @@ describe("portal navigation", () => {
     fireEvent(window, new PopStateEvent("popstate"));
     expect(screen.getByRole("heading", { name: "Good to see you." })).toBeInTheDocument();
   });
+
+  it("opens the verification workspace without inventing customer cases when admin identity is not configured", () => {
+    window.history.replaceState({}, "", "/operations");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "KYC & verification" }));
+    expect(screen.getByRole("heading", { name: /Verify the evidence/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Verification workspace is not connected" })).toBeInTheDocument();
+    expect(screen.getByText(/will not load sample customer cases/i)).toBeInTheDocument();
+  });
+
 });

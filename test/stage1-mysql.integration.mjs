@@ -337,6 +337,116 @@ try {
       ),
       'a document submission attached to another customer',
     );
+
+    await db.execute(
+      "UPDATE application_document_submissions SET upload_status = 'uploaded', scan_status = 'clean', uploaded_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
+      [documentSubmissionId],
+    );
+    const identityVerificationCaseId = randomUUID();
+    const documentVerificationCaseId = randomUUID();
+    await db.execute(
+      "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, status, source, case_reason, created_by) VALUES (?, ?, ?, 'identity', 'open', 'manual', 'Verify applicant identity evidence', 'ci-case-creator')",
+      [identityVerificationCaseId, applicationId, workflowCustomerId],
+    );
+    await db.execute(
+      "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, status, source, document_submission_id, case_reason, created_by) VALUES (?, ?, ?, 'document_authenticity', 'open', 'manual', ?, 'Verify submitted document authenticity', 'ci-case-creator')",
+      [documentVerificationCaseId, applicationId, workflowCustomerId, documentSubmissionId],
+    );
+    await expectReject(
+      () => db.execute(
+        "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, case_reason, created_by) VALUES (?, ?, ?, 'document_authenticity', 'Missing linked evidence', 'ci-case-creator')",
+        [randomUUID(), applicationId, workflowCustomerId],
+      ),
+      'a document authenticity case without a linked document',
+    );
+    await expectReject(
+      () => db.execute(
+        "INSERT INTO application_verification_cases (id, application_id, customer_id, verification_type, document_submission_id, case_reason, created_by) VALUES (?, ?, ?, 'document_authenticity', ?, 'Wrong owner evidence', 'ci-case-creator')",
+        [randomUUID(), applicationId, workflowCustomerId, randomUUID()],
+      ),
+      'a verification case linked to a nonexistent or unowned document',
+    );
+    const providerResultId = randomUUID();
+    await db.execute(
+      "INSERT INTO application_verification_provider_results (id, verification_case_id, provider_code, provider_environment, outcome, result_code, result_summary) VALUES (?, ?, 'not_configured', 'unconfigured', 'unavailable', 'provider_not_configured', 'No provider is configured; no verification was performed.')",
+      [providerResultId, identityVerificationCaseId],
+    );
+    await db.execute(
+      "UPDATE application_verification_cases SET status = 'provider_unavailable', source = 'provider' WHERE id = ?",
+      [identityVerificationCaseId],
+    );
+    await db.execute(
+      "INSERT INTO application_verification_reviews (id, verification_case_id, reviewer_id, decision, reason) VALUES (?, ?, 'ci-independent-reviewer', 'needs_more_information', 'Request current identity evidence before completing this review.')",
+      [randomUUID(), identityVerificationCaseId],
+    );
+    const [[{ verificationCaseCount }]] = await db.query(
+      'SELECT COUNT(*) AS verificationCaseCount FROM application_verification_cases WHERE application_id = ?',
+      [applicationId],
+    );
+    const [[{ providerResultCount }]] = await db.query(
+      'SELECT COUNT(*) AS providerResultCount FROM application_verification_provider_results WHERE verification_case_id = ?',
+      [identityVerificationCaseId],
+    );
+    const [[{ independentReviewCount }]] = await db.query(
+      "SELECT COUNT(*) AS independentReviewCount FROM application_verification_reviews WHERE verification_case_id = ? AND reviewer_id <> 'ci-case-creator'",
+      [identityVerificationCaseId],
+    );
+    assert.equal(Number(verificationCaseCount), 2, 'identity and document authenticity cases should be persisted');
+    assert.equal(Number(providerResultCount), 1, 'provider unavailability should be persisted as a traceable result');
+    assert.equal(Number(independentReviewCount), 1, 'manual review history should record a separate reviewer');
+
+    const riskPolicyCode = 'ci-consumer-risk';
+    const riskPolicyDefinition = JSON.stringify({
+      decisionMode: 'advisory_only',
+      criteria: [{ code: 'verified_income', source: 'verified_income', weightBps: 10000 }],
+    });
+    const riskPolicyHash = 'b'.repeat(64);
+    const [riskPolicyV1] = await db.execute(
+      "INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by) VALUES (?, 1, 'draft', ?, ?, 'ci-policy-author')",
+      [riskPolicyCode, riskPolicyDefinition, riskPolicyHash],
+    );
+    await expectReject(
+      () => db.execute(
+        "UPDATE application_risk_policy_versions SET status = 'published', published_by = 'ci-policy-author', published_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
+        [riskPolicyV1.insertId],
+      ),
+      'publishing a risk policy version by its author',
+    );
+    await db.execute(
+      "UPDATE application_risk_policy_versions SET status = 'published', published_by = 'ci-policy-checker', published_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
+      [riskPolicyV1.insertId],
+    );
+    const [riskPolicyV2] = await db.execute(
+      "INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by) VALUES (?, 2, 'draft', ?, ?, 'ci-policy-author-v2')",
+      [riskPolicyCode, riskPolicyDefinition, riskPolicyHash],
+    );
+    await db.execute(
+      "UPDATE application_risk_policy_versions SET status = 'superseded' WHERE id = ? AND status = 'published'",
+      [riskPolicyV1.insertId],
+    );
+    await db.execute(
+      "UPDATE application_risk_policy_versions SET status = 'published', published_by = 'ci-policy-checker-v2', published_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
+      [riskPolicyV2.insertId],
+    );
+    const [[{ activeRiskPolicyCount }]] = await db.query(
+      "SELECT COUNT(*) AS activeRiskPolicyCount FROM application_risk_policy_versions WHERE policy_code = ? AND status = 'published'",
+      [riskPolicyCode],
+    );
+    assert.equal(Number(activeRiskPolicyCount), 1, 'only one risk policy version may be published per policy code');
+    await expectReject(
+      () => db.execute(
+        "INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by, published_by, published_at) VALUES (?, 3, 'published', ?, ?, 'ci-policy-author-v3', 'ci-policy-checker-v3', CURRENT_TIMESTAMP(6))",
+        [riskPolicyCode, riskPolicyDefinition, riskPolicyHash],
+      ),
+      'a second concurrently published risk policy version',
+    );
+    await expectReject(
+      () => db.execute(
+        "INSERT INTO application_risk_policy_versions (policy_code, version_number, status, definition_json, definition_sha256, created_by) VALUES (?, 4, 'draft', ?, 'invalid-hash', 'ci-policy-author-v4')",
+        [riskPolicyCode, riskPolicyDefinition],
+      ),
+      'an invalid risk policy definition hash',
+    );
     const [workflowV2Insert] = await db.execute(
       `INSERT INTO application_workflow_definitions (workflow_code, version_number, definition_json, active, created_by)
        SELECT workflow_code, 2, definition_json, 0, 'ci-workflow-author'
@@ -402,7 +512,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints and scan-gated document metadata.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints, scan-gated document metadata and verification case/provider/reviewer ownership constraints and versioned risk policy publication constraints.');
 } finally {
   await db.end();
 }

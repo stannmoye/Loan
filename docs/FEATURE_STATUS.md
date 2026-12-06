@@ -6,8 +6,8 @@
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 33
-- `IN PROGRESS`: 27
+- `NOT STARTED`: 30
+- `IN PROGRESS`: 30
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -58,13 +58,13 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 25 | KYC integration | NOT STARTED | No identity provider adapters/cases. |
-| 26 | Document authenticity checks | NOT STARTED | No document verification capability. |
+| 25 | KYC integration | IN PROGRESS | Stage 7 adds application-scoped verification cases, provider-result provenance, separate provider-check and human-decision permissions, maker-checker review, an explicit unconfigured provider adapter and a responsive operations verification workspace. The portal remains disconnected until an admin identity token callback is supplied. No identity provider, signed webhook or provider-specific sandbox is configured; no KYC result is represented as live. |
+| 26 | Document authenticity checks | IN PROGRESS | Staff can open an authenticity case only against an uploaded, malware-clean document belonging to the same application/customer; provider-result and human-review history are persisted. A responsive operations verification workspace and typed authenticated API client are added but remain disconnected until an admin identity callback is configured. No document-authenticity provider is configured and no automated authenticity claim is made. |
 | 27 | Credit scoring | NOT STARTED | No credit data/model service. |
-| 28 | Automated risk assessment | NOT STARTED | Product risk-review metadata is not customer assessment. |
+| 28 | Automated risk assessment | IN PROGRESS | Added versioned advisory risk policy drafts with unique criteria, integer basis-point weights summing to 10,000, ordered risk-band thresholds, canonical SHA-256 definition hashes, maker-checker publication and a single-published-version database constraint. The operations portal has a JSON policy authoring/version review workspace. No assessment execution, customer scoring, affordability calculation or automated decision is implemented. |
 | 29 | Fraud detection | NOT STARTED | No fraud signals/cases/investigation. |
 | 30 | Manual underwriting | NOT STARTED | No underwriting workspace. |
-| 31 | Maker-checker approval | IN PROGRESS | Starter has maker-checker workflow for product publication and a static invariant check; full financial/underwriting sensitive-action separation and DB integration verification remain. |
+| 31 | Maker-checker approval | IN PROGRESS | Separate actor/permission controls now cover product publication, verification-case decisions and risk-policy publication; the database also rejects self-publication of risk policies. Financial underwriting, application decisions and all funding/payment maker-checker gates remain unimplemented and disabled. |
 | 32 | Customer risk profiles | NOT STARTED | No controlled customer risk profile. |
 
 ## E. Contracts and loan servicing
