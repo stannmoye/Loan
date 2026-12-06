@@ -95,6 +95,7 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
     service,
     applicationService,
     documentStorageDirectory: '/srv/loan-private-documents',
+    documentEncryptionKeyHex: '5b'.repeat(32),
     ...overrides,
   };
   return { options, service };
@@ -369,12 +370,12 @@ describe('customer account API route contracts', () => {
     expect(response.statusCode).toBe(201);
     expect(response.json().data).toMatchObject({ status: 'quarantined', filename: 'proof.pdf' });
     expect(options.applicationService?.uploadDocument).toHaveBeenCalledWith(
-      customerContext, applicationId, documentRequestId, 'proof.pdf', 'application/pdf', bytes, '/srv/loan-private-documents');
+      customerContext, applicationId, documentRequestId, 'proof.pdf', 'application/pdf', bytes, '/srv/loan-private-documents', '5b'.repeat(32));
     await app.close();
   });
 
   it('fails closed when private document storage is not configured', async () => {
-    const { options } = makeOptions({ documentStorageDirectory: null });
+    const { options } = makeOptions({ documentStorageDirectory: null, documentEncryptionKeyHex: null });
     const app = await createApp(options);
     const response = await app.inject({
       method: 'POST',
