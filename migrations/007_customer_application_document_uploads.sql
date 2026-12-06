@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS customer_application_document_uploads (
   content_type ENUM('application/pdf','image/jpeg','image/png') NOT NULL,
   size_bytes INT UNSIGNED NOT NULL,
   sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  storage_format VARCHAR(32) NOT NULL DEFAULT 'aes-256-gcm-v1',
   status ENUM('quarantined','accepted','rejected') NOT NULL DEFAULT 'quarantined',
   uploaded_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   reviewed_by VARCHAR(128) NULL,
