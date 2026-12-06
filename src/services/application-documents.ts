@@ -478,7 +478,7 @@ export async function getCustomerDocumentContent(
 ) {
   if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
   const [rows] = await pool.execute<RowDataPacket[]>(
-    \`SELECT storage_key, original_filename, mime_type, sha256
+    \`SELECT storage_key, original_filename, mime_type, sha256, application_id, document_request_id
        FROM application_document_submissions
       WHERE id = ? AND customer_id = ? AND upload_status = 'uploaded'
         AND scan_status = 'clean' AND review_status = 'accepted' LIMIT 1\`,
@@ -487,6 +487,7 @@ export async function getCustomerDocumentContent(
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
   if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  await pool.execute(\`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'customer.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))\`, [\`customer:\${context.customerId}\`, submissionId, rows[0].application_id, rows[0].document_request_id]);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
 
@@ -494,6 +495,7 @@ export async function getStaffDocumentContent(
   applicationId: string,
   requestId: string,
   submissionId: string,
+  actorId: string,
   storage: DocumentStorageProvider = documentStorageProvider,
 ) {
   if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
@@ -507,5 +509,6 @@ export async function getStaffDocumentContent(
   if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available', 404);
   const object = await storage.readStoredObject(String(rows[0].storage_key));
   if (!object || object.contentType !== rows[0].mime_type || createHash('sha256').update(object.bytes).digest('hex') !== String(rows[0].sha256).toLowerCase()) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  await pool.execute(\`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'staff.document.downloaded', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))\`, [actorId, submissionId, applicationId, requestId]);
   return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
