@@ -20,7 +20,7 @@ const workflowDraft: ApplicationWorkflowDefinitionDraft = {
 function makeApp() {
   const service = {
     list: vi.fn(async () => []),
-    create: vi.fn(async (input: ApplicationWorkflowDefinitionDraft, actorId: string) => ({ id: 5, version: 2, actorId })),
+    create: vi.fn(async (input: ApplicationWorkflowDefinitionDraft, actorId: string) => ({ id: 5, code: input.code, version: 2, actorId })),
     activate: vi.fn(async (id: number, actorId: string) => ({ id, active: true, actorId })),
   } as unknown as ApplicationWorkflowAdminRouteService;
   const authorize = vi.fn(async (_request: FastifyRequest, permission: string) => 'staff-reviewer');
