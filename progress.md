@@ -705,3 +705,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - The first document-submission CI build caught an exact-optional-property TypeScript error when the optional expected SHA-256 was passed as `undefined`. The service now omits that property entirely when no checksum was supplied.
 - Portal type-check and interaction tests passed on the same earlier head; desktop/mobile browser checks were still running at that time. A fresh exact-head backend and portal run is required.
+
+
+### Follow-up — Provider injection and database-level document constraints
+
+- Added optional storage/scanner injection points to customer and staff route builders so a selected provider can be supplied at composition time without changing route contracts. The server still uses fail-closed defaults because no provider has been selected/configured.
+- Added MySQL CHECK/ENUM constraints for the PDF/JPEG/PNG allow-list, 10 MB maximum and SHA-256 format, plus an expiry index for future cleanup workers.
+- Added explicit immutable-object finalization to the provider contract: a provider must finalize an upload to a private immutable key under the expected customer/application/request prefix before the scanner runs.
