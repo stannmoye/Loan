@@ -6,6 +6,8 @@ import {
 } from '../domain/customer-account.js';
 import { env } from '../config/env.js';
 import { applicationIdSchema, createCustomerLoanApplicationSchema } from '../domain/customer-loan-application.js';
+import { MAX_CUSTOMER_DOCUMENT_BYTES } from '../domain/customer-application-documents.js';
+import { uploadCustomerApplicationDocument } from '../services/customer-application-documents.js';
 import {
   createCustomerApplication, getCustomerApplication, listCustomerApplications,
   submitCustomerApplication, withdrawCustomerApplication,
@@ -44,6 +46,7 @@ export type CustomerApplicationRouteService = {
   list: typeof listCustomerApplications;
   submit: typeof submitCustomerApplication;
   withdraw: typeof withdrawCustomerApplication;
+  uploadDocument: typeof uploadCustomerApplicationDocument;
 };
 
 export type CustomerAccountRouteOptions = {
@@ -51,6 +54,7 @@ export type CustomerAccountRouteOptions = {
   profileEncryptionKeyHex: string | null;
   consentVersions: CustomerConsentVersions | null;
   applicationDeclarationVersion: string | null;
+  documentStorageDirectory?: string | null;
   verifyToken?: typeof verifyCustomerAccessToken;
   service?: CustomerAccountService;
   applicationService?: CustomerApplicationRouteService;
@@ -77,6 +81,7 @@ function configuredOptions(): CustomerAccountRouteOptions {
     } : null,
     profileEncryptionKeyHex: env.CUSTOMER_PROFILE_ENCRYPTION_KEY_HEX ?? null,
     applicationDeclarationVersion: env.CUSTOMER_APPLICATION_DECLARATION_VERSION ?? null,
+    documentStorageDirectory: env.CUSTOMER_DOCUMENT_STORAGE_DIR ?? null,
     consentVersions: env.CUSTOMER_PRIVACY_NOTICE_VERSION && env.CUSTOMER_TERMS_OF_SERVICE_VERSION
       ? {
         privacyNoticeVersion: env.CUSTOMER_PRIVACY_NOTICE_VERSION,
@@ -91,6 +96,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
   const applicationService: CustomerApplicationRouteService = options.applicationService ?? {
     create: createCustomerApplication, get: getCustomerApplication, list: listCustomerApplications,
     submit: submitCustomerApplication, withdraw: withdrawCustomerApplication,
+    uploadDocument: uploadCustomerApplicationDocument,
   };
   const service: CustomerAccountService = options.service ?? {
     onboard: onboardCustomer,
@@ -121,6 +127,8 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
   }
 
   return async function customerAccountRoutes(app: FastifyInstance): Promise<void> {
+    app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: MAX_CUSTOMER_DOCUMENT_BYTES },
+      (_request, body, done) => done(null, body));
     app.post('/api/v1/customer/onboarding', {
       config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
     }, async (request, reply) => {
@@ -208,6 +216,27 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const parsed = applicationIdSchema.safeParse(request.params.applicationId);
       if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
       return { data: await applicationService.get(context, parsed.data) };
+    });
+
+    app.post<{ Params: { applicationId: string; documentRequestId: string } }>('/api/v1/customer/me/applications/:applicationId/documents/:documentRequestId', {
+      bodyLimit: MAX_CUSTOMER_DOCUMENT_BYTES,
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    }, async (request, reply) => {
+      const identity = await requireIdentity(request);
+      const context = await requireContext(identity);
+      const applicationId = applicationIdSchema.safeParse(request.params.applicationId);
+      const documentRequestId = applicationIdSchema.safeParse(request.params.documentRequestId);
+      if (!applicationId.success || !documentRequestId.success) return reply.code(400).send({ error: 'Invalid application or document request identifier' });
+      if (!options.documentStorageDirectory) throw publicRouteError('Private customer document storage is not configured', 503);
+      const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+      const filename = request.headers['x-document-filename'];
+      const contentType = request.headers['x-document-content-type'];
+      if (typeof filename !== 'string' || typeof contentType !== 'string') {
+        return reply.code(400).send({ error: 'Document filename and content type headers are required' });
+      }
+      const result = await applicationService.uploadDocument(context, applicationId.data, documentRequestId.data,
+        filename, contentType.split(';')[0]?.trim(), bytes, options.documentStorageDirectory);
+      return reply.code(201).send({ data: result });
     });
 
     app.post<{ Params: { applicationId: string } }>('/api/v1/customer/me/applications/:applicationId/submit', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
