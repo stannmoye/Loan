@@ -10,6 +10,7 @@ function makeApp() {
     transition: vi.fn(async (id: string, actor: string, to: string, reason: string) => ({ id, actor, to, reason })),
     requestDocuments: vi.fn(async (id: string, actor: string, input: unknown) => ({ id, actor, input })),
     reviewDocument: vi.fn(async (applicationId: string, requestId: string, submissionId: string, actor: string, input: unknown) => ({ applicationId, requestId, submissionId, actor, input })),
+    downloadDocument: vi.fn(async (applicationId: string, requestId: string, submissionId: string) => ({ applicationId, requestId, submissionId, url: 'https://storage.test/staff-download' })),
   } as unknown as ApplicationWorkflowRouteService;
   const authorize = vi.fn(async (_request: FastifyRequest, permission: string) => {
     if (permission !== 'applications:review') throw Object.assign(new Error('Insufficient permission'), { statusCode: 403 });
@@ -47,6 +48,21 @@ describe('application workflow staff routes', () => {
     expect(documents.statusCode).toBe(400);
     expect(service.transition).not.toHaveBeenCalled();
     expect(service.requestDocuments).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it('requires staff review permission before requesting a clean document download grant', async () => {
+    const { app, service, authorize } = makeApp();
+    await app.ready();
+    const requestId = 'b48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const submissionId = 'c48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/admin/applications/${id}/document-requests/${requestId}/submissions/${submissionId}/download`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(authorize).toHaveBeenCalledWith(expect.anything(), 'applications:review');
+    expect(service.downloadDocument).toHaveBeenCalledWith(id, requestId, submissionId);
     await app.close();
   });
 
