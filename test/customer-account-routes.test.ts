@@ -69,6 +69,9 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
     list: vi.fn(async () => []),
     submit: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'submitted' })),
     withdraw: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'withdrawn' })),
+    listDocuments: vi.fn(async () => []),
+    getForm: vi.fn(async () => ({ applicationId: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', form: { code: 'customer-loan-application', version: 1 }, answers: null })),
+    saveForm: vi.fn(async () => ({ applicationId: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', responseVersion: 1, saved: true })),
   } as unknown as CustomerApplicationRouteService);
   const options: CustomerAccountRouteOptions = {
     tokenConfig: {
@@ -340,6 +343,43 @@ describe('customer account API route contracts', () => {
     expect(withdraw.statusCode).toBe(400);
     expect(options.applicationService?.submit).not.toHaveBeenCalled();
     expect(options.applicationService?.withdraw).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it('returns the form version pinned to the authenticated customer application', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/form',
+      headers: { authorization: 'Bearer valid-customer-test-token' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(options.applicationService?.getForm).toHaveBeenCalledWith(
+      customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', '4a'.repeat(32),
+    );
+    await app.close();
+  });
+
+  it('saves form answers without accepting client-controlled customer or status fields', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const headers = { authorization: 'Bearer valid-customer-test-token' };
+    const url = '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/form';
+    const response = await app.inject({
+      method: 'PUT', url, headers,
+      payload: { answers: { loan_purpose: 'Education', employment_status: 'Student' } },
+    });
+    const invalid = await app.inject({
+      method: 'PUT', url, headers,
+      payload: { customerId: 'another-customer', status: 'approved', answers: {} },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(options.applicationService?.saveForm).toHaveBeenCalledWith(
+      customerContext, 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6',
+      { loan_purpose: 'Education', employment_status: 'Student' }, '4a'.repeat(32),
+    );
+    expect(invalid.statusCode).toBe(400);
     await app.close();
   });
 
