@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS application_document_submissions (
   upload_status ENUM('pending_upload','uploaded','expired') NOT NULL DEFAULT 'pending_upload',
   scan_status ENUM('pending','clean','infected','unavailable') NOT NULL DEFAULT 'pending',
   review_status ENUM('pending','accepted','rejected') NOT NULL DEFAULT 'pending',
+  upload_expires_at TIMESTAMP(6) NULL,
   uploaded_at TIMESTAMP(6) NULL,
   reviewed_by VARCHAR(128) NULL,
   reviewed_at TIMESTAMP(6) NULL,
