@@ -34,3 +34,14 @@ All customer and application documents are stored on the Loan application server
 ## Deployment gate
 
 The filesystem adapter and authenticated API endpoints are implemented. Upload-grant creation returns 503 until `DOCUMENT_STORAGE_ROOT` is set to an absolute path. Document review/download remains blocked unless ClamAV reports a clean scan. Production collection must remain disabled until the configured path is a persistent encrypted mounted volume, API-only access is enforced, TLS is enabled, the scanner database is current, backups are encrypted and a restore test succeeds. A local directory inside an ephemeral container is not acceptable production storage.
+
+
+## API container deployment example
+
+- Build the API image with \`docker build -f Dockerfile.api -t loan-platform-api .\`.
+- Review \`deploy/docker-compose.api.example.yml\`; it keeps the API bound to loopback so a separately managed TLS reverse proxy can terminate HTTPS.
+- The example creates dedicated persistent volumes for customer documents and the ClamAV signature database. Docker named volumes are **not automatically encrypted**. Place Docker's volume data on encrypted host storage (or replace the named document volume with an encrypted host bind mount) before handling real customer files.
+- Set database and CORS values through the deployment secret/environment manager. Configure customer identity issuer/audience/public key and form encryption key only after the identity provider and key custody process are approved.
+- Install the example entries from \`deploy/loan-document-operations.cron.example\` in the host crontab after changing \`/opt/loan\` to the deployment path. This runs upload expiry/staging cleanup every ten minutes and refreshes ClamAV signatures daily.
+- Verify the host's encrypted-volume mount is present before starting the API. Do not allow the service to create an empty fallback directory on the root filesystem if the document volume is missing. The API process should fail deployment health checks until the mount is available.
+- Before release, perform a restore exercise from encrypted backup and compare every restored object's SHA-256 value with the database metadata. Keep quarantined malware-positive files private and subject to an approved security-retention policy.
