@@ -42,11 +42,20 @@ function validateWorkflowDefinition(
   if (new Set(definition.stages).size !== definition.stages.length) {
     context.addIssue({ code: 'custom', path: ['stages'], message: 'Workflow stages must be unique' });
   }
+  const requiredStages = ['draft', 'submitted', 'under_review', 'awaiting_documents'];
+  if (requiredStages.some((stage) => !definition.stages.includes(stage))) {
+    context.addIssue({ code: 'custom', path: ['stages'], message: 'The core application stages must remain available' });
+  }
   if (definition.transitions.some((transition) =>
     !definition.stages.includes(transition.from) || !definition.stages.includes(transition.to))) {
     context.addIssue({ code: 'custom', path: ['transitions'], message: 'Every transition endpoint must exist in the stage list' });
   }
   const pairs = definition.transitions.map((transition) => `${transition.from}->${transition.to}`);
+  const requiredTransitions = ['draft->submitted', 'draft->withdrawn', 'submitted->under_review',
+    'under_review->awaiting_documents', 'awaiting_documents->under_review'];
+  if (requiredTransitions.some((pair) => !pairs.includes(pair))) {
+    context.addIssue({ code: 'custom', path: ['transitions'], message: 'The core application lifecycle transitions must remain available' });
+  }
   if (new Set(pairs).size !== pairs.length) {
     context.addIssue({ code: 'custom', path: ['transitions'], message: 'Workflow transitions must be unique' });
   }
