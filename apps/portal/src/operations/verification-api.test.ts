@@ -13,7 +13,7 @@ function response(data: unknown, status = 200): Response {
 
 describe("admin verification API client", () => {
   it("uses a fresh administrator token and omits browser credentials", async () => {
-    const fetchImpl = vi.fn(async () => response([]));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response([]));
     const getAccessToken = vi.fn(async () => "signed-admin-token");
     const api = createAdminOperationsApiClient({
       baseUrl: "https://api.example.test",
@@ -35,7 +35,7 @@ describe("admin verification API client", () => {
   });
 
   it("posts provider checks and human reviews to separate API routes", async () => {
-    const fetchImpl = vi.fn(async () => response({ caseId: "case-1" }));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({ caseId: "case-1" }));
     const api = createAdminOperationsApiClient({
       baseUrl: "https://api.example.test",
       getAccessToken: async () => "signed-admin-token",
@@ -65,7 +65,7 @@ describe("admin verification API client", () => {
   });
 
   it("surfaces permission failures without retrying or hiding the server status", async () => {
-    const fetchImpl = vi.fn(async () => response(null, 403));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response(null, 403));
     const api = createAdminOperationsApiClient({
       baseUrl: "https://api.example.test",
       getAccessToken: async () => "signed-admin-token",
