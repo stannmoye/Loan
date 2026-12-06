@@ -45,7 +45,7 @@ export async function createApplicationVerificationCase(applicationId: string, a
   finally { connection.release(); }
 }
 
-export async function listApplicationVerificationCases(input: { limit: number; status?: string; verificationType?: string }) {
+export async function listApplicationVerificationCases(input: { limit: number; status?: string | undefined; verificationType?: string | undefined }) {
   const filters: string[] = [];
   const values: (string | number)[] = [];
   if (input.status) { filters.push('c.status = ?'); values.push(input.status); }
