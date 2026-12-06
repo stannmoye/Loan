@@ -855,3 +855,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Backend CI passed on commit `586a276`: 95 unit tests across 15 files, TypeScript build, production API image build, `docker compose config --quiet`, startup/readiness smoke, static checks, migrations, seed and MySQL 8.4 integration.
 - Portal CI passed on that same commit: type-check/build, customer portal interaction tests, deployment image, Chromium desktop/mobile checks and QA artifact upload.
 - Added a final live document-centre interaction test after that run to cover loading real document requests and uploading a selected file through the authenticated API adapter. A final exact-head portal/backend rerun is pending.
+
+
+### Exact-head verification — server document storage and customer portal passed
+
+- Commit `3e1e887` passed backend CI: 95 tests across 15 files, TypeScript build, production API image, Docker Compose validation, API startup/readiness smoke, static checks, migrations 001–008, seed and MySQL 8.4 integration.
+- Portal CI passed on the same commit: type-check/build, customer portal interaction tests including live document-request upload, deployment image build, Chromium desktop/mobile browser checks and QA artifact upload.
+- The backend and portal checks are green for the current implementation. Production deployment is still gated on supplying the real encryption key, encrypted persistent server volume, ClamAV signature database, backup/restore proof, retention policy and identity-provider configuration.
