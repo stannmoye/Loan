@@ -683,3 +683,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - Backend CI passed on the previous exact portal-client head: TypeScript build, 69 unit tests, static checks, migration, seed and MySQL 8.4 integration all succeeded.
 - Portal CI caught three CustomerApplicationApi test doubles that did not yet implement the newly added form/document methods. Updated those test doubles; the portal build and browser checks must be rerun on the latest head.
+
+
+## 2026-12-06 — Secure document submission adapter boundary
+
+- Added migration 008 for versioned document submissions, private storage keys, upload expiry, SHA-256 metadata, scan/review states and append-only submission events.
+- Added a fail-closed storage-provider interface and scanner interface. The default storage provider returns 503; the default scanner reports unavailable. No provider credentials or file storage implementation are assumed.
+- Added customer upload-grant, completion and accepted/clean download-grant routes; staff review and staff download routes are permission-protected and scoped to the exact application/request/submission.
+- Upload metadata is limited to PDF/JPEG/PNG, 10 MB and safe filenames. Completion verifies provider-reported content type, exact size and SHA-256. Staff review is rejected unless the upload is present and scan status is clean; customer download additionally requires staff acceptance.
+- Added MySQL schema coverage for customer-owned submission rows and route/domain tests for upload metadata and scoped grants. Provider-specific storage/scanner integration remains an explicit acceptance blocker.
