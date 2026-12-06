@@ -37,7 +37,7 @@ describe('document upload expiry job', () => {
     expect(connection.commit).toHaveBeenCalledOnce();
     expect(connection.rollback).not.toHaveBeenCalled();
     expect(connection.execute).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE SKIP LOCKED'), [50]);
-    expect(connection.execute).toHaveBeenCalledTimes(7);
+    expect(connection.execute).toHaveBeenCalledTimes(8);
     expect(connection.release).toHaveBeenCalledOnce();
   });
 
