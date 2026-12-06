@@ -14,10 +14,6 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in the deployment environment}
       DOCUMENT_STORAGE_ROOT: /var/lib/loan-documents
       DOCUMENT_SCANNER_COMMAND: clamscan
-      CUSTOMER_JWT_ISSUER: ${CUSTOMER_JWT_ISSUER:-}
-      CUSTOMER_JWT_AUDIENCE: ${CUSTOMER_JWT_AUDIENCE:-}
-      CUSTOMER_JWT_PUBLIC_KEY_PEM: ${CUSTOMER_JWT_PUBLIC_KEY_PEM:-}
-      CUSTOMER_APPLICATION_FORM_ENCRYPTION_KEY_HEX: ${CUSTOMER_APPLICATION_FORM_ENCRYPTION_KEY_HEX:-}
     volumes:
       - loan_documents:/var/lib/loan-documents
       - clamav_database:/var/lib/clamav
