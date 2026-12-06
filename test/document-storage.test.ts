@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ServerFilesystemDocumentStorageProvider } from '../src/services/document-storage.js';
+import { assertSecureGrantUrl } from '../src/services/application-documents.js';
 
 const storageKey = 'customers/11111111-1111-4111-8111-111111111111/applications/22222222-2222-4222-8222-222222222222/documents/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444';
 const pdf = Buffer.from('%PDF-1.7\nserver stored test document\n');
@@ -85,6 +86,16 @@ describe('server filesystem document storage', () => {
     await expect(storage.createUploadGrant({
       storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
     })).rejects.toMatchObject({ statusCode: 503 });
+  });
+
+
+
+  it('accepts same-origin API grants and rejects protocol-relative or insecure document URLs', () => {
+    const expiry = new Date(Date.now() + 60_000).toISOString();
+    expect(() => assertSecureGrantUrl('/api/v1/customer/me/document-submissions/123/content', expiry, 300)).not.toThrow();
+    expect(() => assertSecureGrantUrl('//evil.example/api/v1/document', expiry, 300)).toThrow();
+    expect(() => assertSecureGrantUrl('http://storage.example/api/v1/document', expiry, 300)).toThrow();
+    expect(() => assertSecureGrantUrl('https://storage.example/upload?signature=valid', expiry, 300)).not.toThrow();
   });
 
 });
