@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { CustomerContext } from './customer-identity.js';
 import { pool } from '../db/pool.js';
 import type { DocumentReviewInput, DocumentUploadRequestInput } from '../domain/application-document.js';
@@ -316,10 +316,11 @@ export async function rescanApplicationDocumentSubmission(
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    await connection.execute(
-      'UPDATE application_document_submissions SET scan_status = ? WHERE id = ? AND scan_status IN (\'pending\', \'unavailable\')',
+    const [scanUpdate] = await connection.execute<ResultSetHeader>(
+      "UPDATE application_document_submissions SET scan_status = ? WHERE id = ? AND scan_status IN ('pending', 'unavailable')",
       [scanStatus, submissionId],
     );
+    if (scanUpdate.affectedRows !== 1) throw new ApplicationDocumentError('Scan state changed; refresh and retry', 409);
     await connection.execute(
       'UPDATE application_document_requests SET status = ? WHERE id = ? AND application_id = ?',
       [requestStatus, requestId, applicationId],
