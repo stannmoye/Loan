@@ -171,4 +171,41 @@ describe("CustomerExperience", () => {
     expect(screen.queryByText(/sample-app-001/i)).not.toBeInTheDocument();
   });
 
+
+
+  it("loads real document requests and uploads the selected file through the authenticated API adapter", async () => {
+    const applicationApi = {
+      listApplications: vi.fn(async () => [{ id: "application-live-1" }]),
+      listApplicationDocuments: vi.fn(async () => [{
+        id: "request-live-1",
+        document_code: "IDENTITY_PROOF",
+        title: "Proof of identity",
+        instructions: "Upload a clear PDF or image.",
+        required: true,
+        status: "requested",
+        due_at: null,
+        created_at: "2026-12-01T10:00:00.000Z",
+      }]),
+      uploadApplicationDocument: vi.fn(async () => ({
+        submissionId: "submission-live-1",
+        uploadStatus: "uploaded",
+        scanStatus: "unavailable",
+        requestStatus: "uploaded_pending_scan",
+      })),
+    } as unknown as CustomerApplicationApi;
+
+    render(<CustomerExperience
+      section="documents"
+      onSectionChange={onSectionChange}
+      onNotice={onNotice}
+      applicationApi={applicationApi}
+    />);
+    expect(await screen.findByText("Proof of identity")).toBeInTheDocument();
+    const file = new File(["%PDF-1.7\nfixture"], "identity.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Choose file for Proof of identity"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload securely" }));
+    await waitFor(() => expect(applicationApi.uploadApplicationDocument).toHaveBeenCalledWith("application-live-1", "request-live-1", file));
+    expect(onNotice).toHaveBeenCalledWith("Document stored securely; scanning is not yet complete.");
+  });
+
 });
