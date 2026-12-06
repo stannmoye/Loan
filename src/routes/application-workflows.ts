@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { applicationIdSchema, applicationDocumentRequestSchema, applicationWorkflowTransitionSchema } from '../domain/application-workflow.js';
+import { applicationIdSchema } from '../domain/customer-loan-application.js';
+import { applicationDocumentRequestSchema, applicationWorkflowTransitionSchema } from '../domain/application-workflow.js';
 import { requirePermission } from '../plugins/admin-auth.js';
 import {
   getApplicationReview,
