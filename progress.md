@@ -779,3 +779,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Portal CI completed successfully on commit fb03a41: type-check/build, customer interaction tests, deployment image build, Chromium installation, desktop and mobile browser checks, and QA artifact upload all passed.
 - Backend CI also completed successfully on the same code head, including 80 unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration.
 - The latest subsequent branch changes were documentation/progress updates only; no source or migration files changed after the verified code head.
+
+
+### Architecture decision — documents stored on the application server
+
+- Confirmed product requirement: every customer/application document is stored on the Loan application server's own private persistent filesystem; no third-party object-storage service is to be used.
+- Added `docs/PRIVATE_SERVER_DOCUMENT_STORAGE.md` defining storage outside the web root, persistent volume, restrictive permissions, streamed size limits, server-side checksum/file-signature validation, API-mediated downloads, encryption at rest, on-server malware scanning, cleanup, encrypted backups and restore tests.
+- Updated the Stage 6 document contract. The filesystem adapter and operational deployment gates are not yet implemented or verified; document uploads must remain disabled until the persistent volume, scanner, backup and restore evidence are in place.
