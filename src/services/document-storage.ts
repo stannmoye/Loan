@@ -31,6 +31,7 @@ export interface DocumentStorageProvider {
 }
 export interface DocumentScanner {
   scan(storageKey: string): Promise<'clean' | 'infected' | 'unavailable'>;
+  isReady?(): Promise<boolean>;
 }
 
 export class DocumentStorageUnavailableError extends Error {
@@ -204,6 +205,13 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
 
 export class ClamAvDocumentScanner implements DocumentScanner {
   constructor(private readonly storageRoot: string | null, private readonly command = 'clamdscan') {}
+  async isReady(): Promise<boolean> {
+    if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) return false;
+    try {
+      await execFileAsync(this.command, ['--no-summary', '/dev/null'], { timeout: 10_000, maxBuffer: 1024 * 1024 });
+      return true;
+    } catch { return false; }
+  }
   async scan(storageKey: string): Promise<'clean' | 'infected' | 'unavailable'> {
     if (!this.storageRoot || !path.isAbsolute(this.storageRoot)) return 'unavailable';
     let filePath: string;
@@ -232,6 +240,7 @@ export class UnavailableDocumentScanner implements DocumentScanner {
 const storageRoot = env.DOCUMENT_STORAGE_ROOT ?? null;
 export const documentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot, env.DOCUMENT_STORAGE_REQUIRE_MOUNT, env.DOCUMENT_STORAGE_MIN_FREE_BYTES);
 export async function isDocumentStorageReady(): Promise<boolean> {
-  return documentStorageProvider.isReady();
+  if (!await documentStorageProvider.isReady()) return false;
+  return documentScanner.isReady();
 }
 export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, env.DOCUMENT_SCANNER_COMMAND);
