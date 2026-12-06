@@ -75,6 +75,17 @@ export type CustomerApplicationEvent = {
   created_at: string;
 };
 
+export type CustomerApplicationDocumentRequest = {
+  id: string;
+  document_type: string;
+  title: string;
+  instructions: string;
+  status: "requested" | "submitted" | "accepted" | "rejected" | "waived";
+  requested_at: string;
+  reviewed_at: string | null;
+  review_reason: string | null;
+};
+
 export type CustomerApplication = {
   id: string;
   status: CustomerApplicationStatus;
@@ -86,6 +97,7 @@ export type CustomerApplication = {
   created_at: string;
   updated_at: string;
   timeline?: CustomerApplicationEvent[];
+  documents?: CustomerApplicationDocumentRequest[];
 };
 
 export type CustomerApplicationApi = {
