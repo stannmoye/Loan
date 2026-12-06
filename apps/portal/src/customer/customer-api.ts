@@ -113,9 +113,15 @@ export type CustomerDocumentRequest = {
   title: string;
   instructions: string;
   required: boolean;
-  status: "requested" | "uploaded" | "accepted" | "rejected" | "waived";
+  status: "requested" | "uploaded_pending_scan" | "uploaded" | "accepted" | "rejected" | "waived";
   due_at: string | null;
   created_at: string;
+  latest_submission_id?: string | null;
+  latest_revision_number?: number | null;
+  latest_upload_status?: "pending_upload" | "uploaded" | "expired" | null;
+  latest_scan_status?: "pending" | "clean" | "infected" | "unavailable" | null;
+  latest_review_status?: "pending" | "accepted" | "rejected" | null;
+  latest_uploaded_at?: string | null;
 };
 
 export type CustomerApplicationApi = {
