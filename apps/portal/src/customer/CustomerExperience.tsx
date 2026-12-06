@@ -528,8 +528,10 @@ function DocumentsCentre({ applicationApi, onNotice }: Pick<CustomerExperiencePr
       const extension = blob.type === "application/pdf" ? ".pdf" : blob.type === "image/jpeg" ? ".jpg" : ".png";
       link.download = request.title.replace(/[^a-zA-Z0-9._-]/g, "_") + extension;
       link.rel = "noopener";
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(objectUrl);
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Document download failed.");
     }
