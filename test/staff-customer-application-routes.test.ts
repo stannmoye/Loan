@@ -15,6 +15,10 @@ function makeService(): StaffApplicationRouteService {
     transition: vi.fn(async (_id, _staffId, status, _reason) => ({
       id: applicationId, previousStatus: 'submitted', status,
     })),
+    requestDocument: vi.fn(async (_id, _staffId, input) => ({
+      id: 'f48d7f98-4da7-4550-a1a3-38c32ed5b4e6', applicationId, status: 'requested',
+      applicationStatus: 'awaiting_documents', documentType: input.documentType,
+    })),
   };
 }
 
@@ -99,4 +103,40 @@ describe('staff customer application review routes', () => {
     expect(service.transition).not.toHaveBeenCalled();
     await app.close();
   });
+  it('creates a structured document request using the authenticated staff identity', async () => {
+    const { app, service } = await makeApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/customer-applications/${applicationId}/document-requests`,
+      payload: {
+        documentType: 'proof_of_address',
+        title: 'Recent proof of residential address',
+        instructions: 'Upload a recent utility bill or bank statement showing your current address.',
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data.status).toBe('requested');
+    expect(service.requestDocument).toHaveBeenCalledWith(
+      applicationId, staffId, expect.objectContaining({ documentType: 'proof_of_address' }),
+    );
+    await app.close();
+  });
+
+  it('rejects malformed document requests and forged staff identity', async () => {
+    const { app, service } = await makeApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/customer-applications/${applicationId}/document-requests`,
+      payload: {
+        documentType: 'Proof of Address',
+        title: 'Address',
+        instructions: 'Too short',
+        staffId: 'forged-staff',
+      },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(service.requestDocument).not.toHaveBeenCalled();
+    await app.close();
+  });
+
 });
