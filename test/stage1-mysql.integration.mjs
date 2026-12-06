@@ -199,6 +199,25 @@ try {
     assert.equal(upload.status, 'quarantined', 'uploaded evidence must remain quarantined until scanning/review accepts it');
     assert.equal(upload.sha256, uploadHash, 'document content hash must be persisted');
     assert.equal(Number(upload.size_bytes), uploadedBytes.length, 'document byte length must be persisted');
+    const secondApplicationId = randomUUID();
+    await db.execute(
+      `INSERT INTO customer_loan_applications
+        (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version)
+       VALUES (?, ?, ?, ?, 'awaiting_documents', 300.0000, 'USD', 90, ?, 'ci-declaration-v1')`,
+      [secondApplicationId, customerId, productId, version.id, JSON.stringify({ versionNumber: 1 })],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_application_document_uploads
+          (id, document_request_id, application_id, customer_id, storage_key, original_filename,
+           content_type, size_bytes, sha256)
+         VALUES (?, ?, ?, ?, ?, 'cross-request.pdf', 'application/pdf', 24, ?)`,
+        [randomUUID(), documentRequestId, secondApplicationId, customerId,
+          customerId + '/' + secondApplicationId + '/cross-request.quarantine', uploadHash],
+      ),
+      'a document upload linked to a request from a different application',
+    );
     await expectReject(
       () => db.execute(
         `INSERT INTO customer_application_document_uploads
