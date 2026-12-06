@@ -754,3 +754,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 ### Follow-up — Expiry worker test coverage
 
 - Added unit coverage for bounded batch validation, row locking with SKIP LOCKED, transactional expiry updates, submission/request event writes, audit emission and connection release.
+
+
+### Verification — backend migration and integration pass
+
+- Backend CI passed on commit 43b8508: TypeScript build, API startup smoke, 77 unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
+- Portal type-check/build and customer interaction tests passed on the same head; deployment image build and desktop/mobile browser checks were still running.
+- The upload-expiry worker test and the final checksum column adjustment were added after that run, so the latest exact head still needs a complete rerun.
