@@ -266,7 +266,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       return { data: await applicationService.saveForm(context, parsed.data, body.data.answers, requireApplicationFormEncryptionKey()) };
     });
 
-    app.post<{ Params: { applicationId: string; requestId: string } }>('/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant', async (request, reply) => {
+    app.post<{ Params: { applicationId: string; requestId: string } }>('/api/v1/customer/me/applications/:applicationId/documents/:requestId/upload-grant', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
       const identity = await requireIdentity(request);
       const context = await requireContext(identity);
       const applicationId = applicationIdSchema.safeParse(request.params.applicationId);
@@ -279,7 +279,7 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       return reply.code(201).send({ data: await applicationService.createDocumentUpload(context, applicationId.data, requestId.data, body.data, options.documentStorageProvider) });
     });
 
-    app.put<{ Params: { submissionId: string } }>('/api/v1/customer/me/document-submissions/:submissionId/content', { bodyLimit: 10 * 1024 * 1024 }, async (request, reply) => {
+    app.put<{ Params: { submissionId: string } }>('/api/v1/customer/me/document-submissions/:submissionId/content', { bodyLimit: 10 * 1024 * 1024, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
       const identity = await requireIdentity(request);
       const context = await requireContext(identity);
       const submissionId = z.string().uuid().safeParse(request.params.submissionId);
