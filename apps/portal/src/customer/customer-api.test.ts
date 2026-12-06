@@ -267,4 +267,39 @@ describe("customer API client", () => {
     expect(blockedFetch).not.toHaveBeenCalled();
   });
 
+  it("returns requested evidence requirements in customer application details", async () => {
+    const application = {
+      id: "application-123",
+      status: "awaiting_documents" as const,
+      requested_amount: "1250.00",
+      currency_code: "NGN",
+      requested_duration_days: 180,
+      product_terms_snapshot: { productName: "Personal finance", versionNumber: 2 },
+      submitted_at: "2026-11-20T09:00:00.000Z",
+      created_at: "2026-11-20T08:00:00.000Z",
+      updated_at: "2026-11-20T09:00:00.000Z",
+      timeline: [],
+      documents: [{
+        id: "document-request-1",
+        document_type: "proof_of_address",
+        title: "Recent proof of address",
+        instructions: "Upload a recent utility bill.",
+        status: "requested" as const,
+        requested_at: "2026-11-20T09:00:00.000Z",
+        reviewed_at: null,
+        review_reason: null,
+      }],
+    };
+    const api = createCustomerApiClient({
+      baseUrl: "https://api.example.test",
+      getAccessToken: async () => "short-lived-customer-token",
+      fetchImpl: vi.fn(async () => response(200, { data: application })) as unknown as typeof fetch,
+    });
+    await expect(api.getApplication(application.id)).resolves.toMatchObject({
+      status: "awaiting_documents",
+      documents: [{ document_type: "proof_of_address", status: "requested" }],
+    });
+  });
+
+
 });
