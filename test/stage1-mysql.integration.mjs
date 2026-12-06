@@ -138,6 +138,61 @@ try {
       'a duplicate accepted consent document version',
     );
 
+    const applicationId = randomUUID();
+    await db.execute(
+      `INSERT INTO customer_loan_applications
+        (id, customer_id, loan_product_id, product_version_id, status, requested_amount,
+         currency_code, requested_duration_days, product_terms_snapshot, applicant_declaration_version, submitted_at)
+       VALUES (?, ?, ?, ?, 'submitted', 250.0000, 'USD', 90, ?, 'ci-declaration-v1', CURRENT_TIMESTAMP(6))`,
+      [applicationId, customerId, productId, version.id, JSON.stringify({ versionNumber: 1, interestModel: 'fixed' })],
+    );
+    await db.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'customer', ?, 'customer.application.submitted', 'draft', 'submitted', JSON_OBJECT('source','integration-test'))`,
+      [applicationId, customerId, 'ci-customer:' + customerId],
+    );
+    await db.execute(
+      `UPDATE customer_loan_applications SET status = 'under_review'
+        WHERE id = ? AND customer_id = ? AND status = 'submitted'`,
+      [applicationId, customerId],
+    );
+    await db.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'staff', 'ci-staff-reviewer', 'staff.application.status_changed', 'submitted', 'under_review', JSON_OBJECT('reason','CI review'))`,
+      [applicationId, customerId],
+    );
+    await db.execute(
+      `INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json)
+       VALUES ('ci-staff-reviewer', 'staff.application.status_changed', 'customer_loan_application', ?, JSON_OBJECT('fromStatus','submitted','toStatus','under_review'))`,
+      [applicationId],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_loan_application_events
+          (application_id, customer_id, actor_type, actor_id, event_type, metadata_json)
+         VALUES (?, ?, 'staff', 'ci-staff-reviewer', 'staff.application.invalid_owner', JSON_OBJECT('test',TRUE))`,
+        [applicationId, randomUUID()],
+      ),
+      'an application timeline event associated with a different customer',
+    );
+    const [[{ applicationStatus }]] = await db.query(
+      'SELECT status AS applicationStatus FROM customer_loan_applications WHERE id = ? AND customer_id = ?',
+      [applicationId, customerId],
+    );
+    const [[{ applicationEventCount }]] = await db.query(
+      'SELECT COUNT(*) AS applicationEventCount FROM customer_loan_application_events WHERE application_id = ? AND customer_id = ?',
+      [applicationId, customerId],
+    );
+    const [[{ applicationAuditCount }]] = await db.query(
+      "SELECT COUNT(*) AS applicationAuditCount FROM audit_events WHERE actor_id = 'ci-staff-reviewer' AND entity_id = ?",
+      [applicationId],
+    );
+    assert.equal(applicationStatus, 'under_review', 'staff review status must be persisted');
+    assert.equal(Number(applicationEventCount), 2, 'customer submission and staff review must be retained in application history');
+    assert.equal(Number(applicationAuditCount), 1, 'staff review must create a matching audit event');
+
     await db.execute(
       "INSERT INTO customer_security_events (customer_id, event_type, metadata_json) VALUES (?, 'customer.test.onboarding', JSON_OBJECT('source','integration-test'))",
       [customerId],
@@ -179,7 +234,7 @@ try {
     throw error;
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history and security events.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history, security events, customer application ownership, staff review timeline and audit linkage.');
 } finally {
   await db.end();
 }
