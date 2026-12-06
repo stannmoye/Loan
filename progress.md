@@ -814,3 +814,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added a configurable minimum free-space reserve (`DOCUMENT_STORAGE_MIN_FREE_BYTES`, default 100 MB) checked at readiness and before each binary write; low capacity fails closed with HTTP 507.
 - Added malware-positive quarantine, SHA-256 revalidation on every actual download, audit events for content retrieval and quarantine/cleanup failures, and duplicate upload rejection after immutable finalization.
 - Fixed the portal Docker build regression caused by globally excluding `apps/` in `.dockerignore`: restored the portal source to the default context and added `Dockerfile.api.dockerignore` to exclude it only from the API image context.
+
+
+### CI feedback — Docker context correction and prior full-suite pass
+
+- The API image and backend suite passed on commit `dcb2ec1`: build, API container build, startup/readiness smoke, unit tests, static checks, migrations 001–008, seed and MySQL 8.4 integration all succeeded.
+- Portal CI passed on the same commit: type-check/build, interaction tests, portal deployment image, Chromium desktop/mobile browser checks and QA artifact upload all succeeded. The first portal image attempt failed because the shared `.dockerignore` excluded `apps/`; fixed by restoring portal source to the shared context and adding `Dockerfile.api.dockerignore` for API-only exclusions.
+- Additional changes after `dcb2ec1` added scanner-aware readiness, minimum free-space checks and more filesystem tests. These changes require a fresh exact-head CI run before verification is upgraded.
