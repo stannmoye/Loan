@@ -72,6 +72,9 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
     listDocuments: vi.fn(async () => []),
     getForm: vi.fn(async () => ({ applicationId: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', form: { code: 'customer-loan-application', version: 1 }, answers: null })),
     saveForm: vi.fn(async () => ({ applicationId: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', responseVersion: 1, saved: true })),
+    createDocumentUpload: vi.fn(async () => ({ submissionId: 'b48d7f98-4da7-4550-a1a3-38c32ed5b4e6', revisionNumber: 1, upload: { url: 'https://storage.test/upload', method: 'PUT', headers: {}, expiresAt: new Date(Date.now() + 600000).toISOString() } })),
+    completeDocumentUpload: vi.fn(async () => ({ submissionId: 'b48d7f98-4da7-4550-a1a3-38c32ed5b4e6', uploadStatus: 'uploaded', scanStatus: 'clean', requestStatus: 'uploaded' })),
+    getDocumentDownload: vi.fn(async () => ({ url: 'https://storage.test/download', expiresAt: new Date(Date.now() + 300000).toISOString() })),
   } as unknown as CustomerApplicationRouteService);
   const options: CustomerAccountRouteOptions = {
     tokenConfig: {
@@ -399,6 +402,25 @@ describe('customer account API route contracts', () => {
       { loan_purpose: 'Education', employment_status: 'Student' }, '5b'.repeat(32),
     );
     expect(invalid.statusCode).toBe(400);
+    await app.close();
+  });
+
+  it('validates customer document upload metadata before issuing a private upload grant', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const headers = { authorization: 'Bearer valid-customer-test-token' };
+    const base = '/api/v1/customer/me/applications/a48d7f98-4da7-4550-a1a3-38c32ed5b4e6/documents/b48d7f98-4da7-4550-a1a3-38c32ed5b4e6/upload-grant';
+    const valid = await app.inject({
+      method: 'POST', url: base, headers,
+      payload: { fileName: 'proof-of-address.pdf', contentType: 'application/pdf', sizeBytes: 250000 },
+    });
+    const invalid = await app.inject({
+      method: 'POST', url: base, headers,
+      payload: { fileName: '../private.pdf', contentType: 'application/x-msdownload', sizeBytes: 250000 },
+    });
+    expect(valid.statusCode).toBe(201);
+    expect(invalid.statusCode).toBe(400);
+    expect(options.applicationService?.createDocumentUpload).toHaveBeenCalledTimes(1);
     await app.close();
   });
 
