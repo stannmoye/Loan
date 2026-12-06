@@ -38,6 +38,8 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - name: Build production API image with private document storage support
+        run: docker build --file Dockerfile.api --tag loan-platform-api:ci .
       - name: Verify API starts without administrator JWT settings
         shell: bash
         run: |
