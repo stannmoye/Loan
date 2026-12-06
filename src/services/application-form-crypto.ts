@@ -19,9 +19,6 @@ export function encryptApplicationFormAnswers(
   customerId: string,
   applicationId: string,
 ): Buffer {
-  const cipher = createCipheriv('aes-256-gcm', keyFromHex(keyHex), randomBytes(NONCE_BYTES));
-  const nonce = (cipher as unknown as { getIV?: () => Buffer }).getIV?.();
-  void nonce;
   const iv = randomBytes(NONCE_BYTES);
   const actualCipher = createCipheriv('aes-256-gcm', keyFromHex(keyHex), iv);
   actualCipher.setAAD(associatedData(customerId, applicationId));
