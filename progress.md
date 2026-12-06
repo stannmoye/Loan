@@ -591,3 +591,20 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Extended the MySQL 8.4 integration script with synthetic, transaction-rolled-back checks for seeded workflow definitions, unique workflow instances, persisted transition history, document request ownership constraints and duplicate-instance rejection.
 - Increased document-request event reason capacity to match the validated request length.
 - The first CI run predates these fixes and integration additions. A fresh exact-head run is still required; no test or migration gate is marked passed from that earlier run.
+
+
+## 2026-12-06 — Versioned dynamic application forms and encrypted responses
+
+- Added migration `007_versioned_application_forms.sql` with versioned form definitions, immutable per-application form snapshots and append-only response revisions stored as encrypted binary data.
+- Seeded an initial application form definition with controlled choice fields and an optional text area. New applications pin the active form version during creation; existing applications are backfilled to the initial form version.
+- Added strict form-definition and answer validation: required fields, allowed selections, text limits, duplicate field identifiers and unknown client fields are checked server-side.
+- Added customer-authenticated form read/save endpoints. Responses are encrypted with AES-256-GCM; customer ID and application ID are authenticated as additional data, preventing ciphertext reuse across accounts or applications.
+- Form saves create a new immutable response version and append application/audit events. Application submission now requires a saved response for the exact form version pinned to that application.
+- Added domain and cryptographic tests, plus MySQL integration coverage for form-definition seed and immutable response-version constraints.
+
+### Verification and remaining boundaries
+
+- These form changes were committed after the prior successful CI run. They are not covered by that run; a new exact-head CI run is required.
+- Form definitions are currently seeded/versioned in the database; there is no staff form editor or approval/publishing UI.
+- Form answers are encrypted at rest, but production key management/rotation and portal integration remain unconfigured. No secure document binary upload is enabled.
+- Stage 6 remains IN PROGRESS pending build, tests, migration and database evidence.
