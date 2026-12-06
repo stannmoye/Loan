@@ -41,7 +41,7 @@ Form answers are validated against the immutable form snapshot: unknown fields, 
 | GET | `/api/v1/admin/applications/:applicationId` | `applications:review` | Read review details, transitions and document requests |
 | POST | `/api/v1/admin/applications/:applicationId/transition` | `applications:review` | Apply an allowed stage transition with a reason |
 | POST | `/api/v1/admin/applications/:applicationId/document-requests` | `applications:review` | Request customer documents and move the application to the document stage |
-| GET | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/download` | `applications:review` | Request a short-lived staff download grant for a clean uploaded document |
+| GET | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/download` | `applications:review` | Return the authenticated staff API download route for a clean uploaded document |
 | POST | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/rescan` | `applications:review` | Retry scanning a pending/unavailable uploaded document |
 | POST | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/review` | `applications:review` | Accept/reject only after a clean scan, with a reason |
 
