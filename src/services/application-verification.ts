@@ -106,6 +106,10 @@ export async function runApplicationVerificationProviderCheck(
   const connection = await pool.getConnection();
   const resultId = randomUUID();
   const nextStatus = result.outcome === 'unavailable' ? 'provider_unavailable' : 'requires_manual_review';
+  const safeSummary = result.outcome === 'verified' ? 'Provider reported a positive match; human review is still required.'
+    : result.outcome === 'not_verified' ? 'Provider reported no match; human review is still required.'
+    : result.outcome === 'inconclusive' ? 'Provider result was inconclusive; human review is required.'
+    : 'Provider was unavailable; no verification was performed.';
   try {
     await connection.beginTransaction();
     const [locked] = await connection.execute<RowDataPacket[]>('SELECT status FROM application_verification_cases WHERE id = ? FOR UPDATE', [caseId]);
@@ -117,7 +121,7 @@ export async function runApplicationVerificationProviderCheck(
     await connection.execute("UPDATE application_verification_cases SET status = ?, source = 'provider' WHERE id = ?", [nextStatus, caseId]);
     await connection.execute(
       "INSERT INTO application_verification_case_events (verification_case_id, actor_type, actor_id, event_type, reason, metadata_json) VALUES (?, 'provider', ?, 'verification.provider_result_recorded', ?, JSON_OBJECT('providerCode', ?, 'environment', ?, 'outcome', ?, 'resultCode', ?))",
-      [caseId, result.providerCode, result.summary, result.providerCode, result.environment, result.outcome, result.resultCode],
+      [caseId, result.providerCode, safeSummary, result.providerCode, result.environment, result.outcome, result.resultCode],
     );
     await connection.execute(
       "INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES (?, 'staff.verification.provider_check_recorded', 'application_verification_case', ?, JSON_OBJECT('providerCode', ?, 'environment', ?, 'outcome', ?))",
