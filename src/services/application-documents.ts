@@ -56,7 +56,7 @@ export async function createCustomerDocumentUploadGrant(
     storageKey,
     contentType: input.contentType,
     maxBytes: input.sizeBytes,
-    expectedSha256: input.sha256?.toLowerCase(),
+    ...(input.sha256 ? { expectedSha256: input.sha256.toLowerCase() } : {}),
     expiresInSeconds: 600,
   });
   await pool.execute(
