@@ -168,6 +168,35 @@ try {
        VALUES ('ci-staff-reviewer', 'staff.application.status_changed', 'customer_loan_application', ?, JSON_OBJECT('fromStatus','submitted','toStatus','under_review'))`,
       [applicationId],
     );
+    const documentRequestId = randomUUID();
+    await db.execute(
+      `INSERT INTO customer_application_document_requests
+        (id, application_id, customer_id, document_type, title, instructions, requested_by)
+       VALUES (?, ?, ?, 'proof_of_address', 'Recent proof of address',
+         'Upload a recent utility bill or bank statement.', 'ci-staff-reviewer')`,
+      [documentRequestId, applicationId, customerId],
+    );
+    await db.execute(
+      `UPDATE customer_loan_applications SET status = 'awaiting_documents'
+        WHERE id = ? AND customer_id = ? AND status = 'under_review'`,
+      [applicationId, customerId],
+    );
+    await db.execute(
+      `INSERT INTO customer_loan_application_events
+        (application_id, customer_id, actor_type, actor_id, event_type, from_status, to_status, metadata_json)
+       VALUES (?, ?, 'staff', 'ci-staff-reviewer', 'staff.application.document_requested',
+         'under_review', 'awaiting_documents', JSON_OBJECT('documentRequestId',?))`,
+      [applicationId, customerId, documentRequestId],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO customer_application_document_requests
+          (id, application_id, customer_id, document_type, title, instructions, requested_by)
+         VALUES (?, ?, ?, 'identity_document', 'Identity document', 'Upload a government ID.', 'ci-staff-reviewer')`,
+        [randomUUID(), applicationId, randomUUID()],
+      ),
+      'a document request associated with a different customer',
+    );
     await expectReject(
       () => db.execute(
         `INSERT INTO customer_loan_application_events
@@ -185,12 +214,12 @@ try {
       'SELECT COUNT(*) AS applicationEventCount FROM customer_loan_application_events WHERE application_id = ? AND customer_id = ?',
       [applicationId, customerId],
     );
-    const [[{ applicationAuditCount }]] = await db.query(
+    const [[{ documentRequestCount }]] = await db.query(\n      'SELECT COUNT(*) AS documentRequestCount FROM customer_application_document_requests WHERE application_id = ? AND customer_id = ?',\n      [applicationId, customerId],\n    );\n    const [[{ applicationAuditCount }]] = await db.query(
       "SELECT COUNT(*) AS applicationAuditCount FROM audit_events WHERE actor_id = 'ci-staff-reviewer' AND entity_id = ?",
       [applicationId],
     );
-    assert.equal(applicationStatus, 'under_review', 'staff review status must be persisted');
-    assert.equal(Number(applicationEventCount), 2, 'customer submission and staff review must be retained in application history');
+    assert.equal(applicationStatus, 'awaiting_documents', 'document requests must move the application to awaiting documents');
+    assert.equal(Number(applicationEventCount), 3, 'customer submission, staff review and document request must be retained in application history');\n    assert.equal(Number(documentRequestCount), 1, 'structured document request must be stored for its owning application');
     assert.equal(Number(applicationAuditCount), 1, 'staff review must create a matching audit event');
 
     await db.execute(
@@ -234,7 +263,7 @@ try {
     throw error;
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history, security events, customer application ownership, staff review timeline and audit linkage.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, case-sensitive customer issuer/subject mappings, encrypted-profile storage, customer sessions, consent history, security events, customer application ownership, staff review timeline, document request ownership and audit linkage.');
 } finally {
   await db.end();
 }
