@@ -661,3 +661,10 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added staff workflow version list/create/activate APIs with distinct write/publish permissions, advisory-lock serialization, audit events and author-versus-publisher separation.
 - Staff document requests and stage changes now validate against the exact definition pinned to the application. Customer submit/withdraw transitions are also checked against that pinned version and written to immutable transition history.
 - Added domain/route tests and MySQL versioning/pinning checks. These changes are after the previous successful CI head and need a new exact-head run.
+
+
+### CI feedback — workflow transition validation order
+
+- The first workflow-administration CI build caught a TypeScript definite-assignment error: staff transition validation referenced the workflow instance before loading it.
+- Reordered the service to load and lock the pinned workflow instance before validating its transition definition. The prior failure was compile-time only; the full suite did not run on that attempt.
+- A new exact-head CI run is required after this fix.
