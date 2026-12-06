@@ -737,3 +737,9 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - The backend build passed and 76 of 77 unit tests passed on the provider-injection head. One remaining staff download assertion still used the old fixture actor literal; it now expects `staff-reviewer-1`, matching the authenticated reviewer returned by the test harness.
 - Portal type-check and interaction tests passed on that head; image build and browser/device checks were still running. A fresh exact-head run is required.
+
+
+### Follow-up — Expired upload grant cleanup
+
+- Added a bounded, lock-safe expiry worker that marks incomplete pending uploads expired in batches, writes submission/request events and emits an audit event.
+- Exposed it as `npm run jobs:expire-document-uploads`. Operations must schedule it and configure the chosen storage provider's lifecycle policy to remove abandoned staging objects; no scheduler or provider lifecycle is configured in this repository.
