@@ -10,7 +10,7 @@ function makeApp() {
     transition: vi.fn(async (id: string, actor: string, to: string, reason: string) => ({ id, actor, to, reason })),
     requestDocuments: vi.fn(async (id: string, actor: string, input: unknown) => ({ id, actor, input })),
     reviewDocument: vi.fn(async (applicationId: string, requestId: string, submissionId: string, actor: string, input: unknown) => ({ applicationId, requestId, submissionId, actor, input })),
-    downloadDocument: vi.fn(async (applicationId: string, requestId: string, submissionId: string) => ({ applicationId, requestId, submissionId, url: 'https://storage.test/staff-download' })),
+    downloadDocument: vi.fn(async (applicationId: string, requestId: string, submissionId: string, actorId: string) => ({ applicationId, requestId, submissionId, actorId, url: 'https://storage.test/staff-download' })),
   } as unknown as ApplicationWorkflowRouteService;
   const authorize = vi.fn(async (_request: FastifyRequest, permission: string) => {
     if (permission !== 'applications:review') throw Object.assign(new Error('Insufficient permission'), { statusCode: 403 });
@@ -62,7 +62,7 @@ describe('application workflow staff routes', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(authorize).toHaveBeenCalledWith(expect.anything(), 'applications:review');
-    expect(service.downloadDocument).toHaveBeenCalledWith(id, requestId, submissionId);
+    expect(service.downloadDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer');
     await app.close();
   });
 
