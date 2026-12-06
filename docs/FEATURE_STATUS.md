@@ -1,13 +1,13 @@
 # Feature Status and Evidence Register
 
-**As of:** 2026-11-19  
+**As of:** 2026-12-06  
 **Rule:** This is a delivery register, not a feature promise. Change a state only when concrete implementation and test/provider evidence support it. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for definitions and stage gates.
 
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 39
-- `IN PROGRESS`: 21
+- `NOT STARTED`: 34
+- `IN PROGRESS`: 26
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -45,13 +45,13 @@ The starter archive and project have been adopted at repository root. Catalogue-
 
 | # | Feature | State | Current evidence / gap |
 |---|---|---|---|
-| 17 | Digital loan applications | NOT STARTED | No application domain identified. |
+| 17 | Digital loan applications | IN PROGRESS | Migration 005 and customer-scoped draft/list/detail/submit/withdraw APIs persist immutable published-product snapshots and audit events. Creation remains declaration- and corridor-gated; authenticated portal wiring is not configured. |
 | 18 | Dynamic application forms | NOT STARTED | No versioned form builder. |
-| 19 | Application tracking | IN PROGRESS | Customer portal includes a synthetic sample journey and staged timeline with direct navigation. No authoritative application domain, workflow API, event history or authenticated customer tracking exists. |
-| 20 | Configurable workflow stages | NOT STARTED | Product approval workflow is not a general application workflow builder. |
-| 21 | Customer-specific workflows | NOT STARTED | No per-customer workflow instance. |
-| 22 | Document collection and resubmission | NOT STARTED | No secure document lifecycle. |
-| 23 | Application verification and review | NOT STARTED | No application review/verification workspace. |
+| 19 | Application tracking | IN PROGRESS | Customer-owned application API and append-only event timeline exist; customer reads are scoped to the verified customer. The portal remains unwired without a configured identity provider/token callback. |
+| 20 | Configurable workflow stages | IN PROGRESS | Migration 006 adds versioned workflow definitions, per-application instances and immutable transition history. The first controlled workflow supports review/document-request stages; no staff workflow-definition editor or general-purpose branching engine exists. |
+| 21 | Customer-specific workflows | IN PROGRESS | Each application now receives a persisted workflow instance pinned to a definition version; existing applications are backfilled. Transition/runtime database checks remain pending. |
+| 22 | Document collection and resubmission | IN PROGRESS | Staff can create customer-scoped document requests with append-only request events and customer-owned request listing. Secure binary upload, malware scanning, private object storage, review/resubmission and expiry are not implemented; upload must remain unavailable. |
+| 23 | Application verification and review | IN PROGRESS | Permission-protected staff queue/detail, controlled stage transitions, reason capture and audit history are added. Identity verification, underwriting and decision controls remain later gates. |
 | 24 | Application decisions and appeals | NOT STARTED | Product approval decisions do not implement customer application decisions/appeals. |
 
 ## D. KYC, credit and risk
