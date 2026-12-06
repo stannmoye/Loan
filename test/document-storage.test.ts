@@ -7,6 +7,7 @@ import { assertSecureGrantUrl } from '../src/services/application-documents.js';
 
 const storageKey = 'customers/11111111-1111-4111-8111-111111111111/applications/22222222-2222-4222-8222-222222222222/documents/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444';
 const pdf = Buffer.from('%PDF-1.7\nserver stored test document\n');
+const alternatePdf = Buffer.from('%PDF-1.7\ndifferent document body\n');
 const encryptionKey = 'ab'.repeat(32);
 
 describe('server filesystem document storage', () => {
@@ -55,7 +56,7 @@ describe('server filesystem document storage', () => {
     const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
     await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
     await storage.finalizeUploadedObject(storageKey);
-    await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', pdf)).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', alternatePdf)).rejects.toMatchObject({ code: 'EEXIST' });
     await expect(storage.readStoredObject(storageKey)).resolves.toMatchObject({ bytes: pdf });
   });
 
@@ -158,6 +159,18 @@ describe('server filesystem document storage', () => {
     await writeFile(substitutedPath, await readFile(originalPath), { mode: 0o400 });
     await chmod(substitutedPath, 0o400);
     await expect(storage.readStoredObject(otherKey)).resolves.toBeNull();
+  });
+
+
+
+  it('treats a repeated identical upload as idempotent without creating a second object', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root, false, 0, encryptionKey);
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', pdf)).resolves.toBeUndefined();
+    await expect(storage.finalizeUploadedObject(storageKey)).resolves.toMatchObject({
+      immutableStorageKey: storageKey, sizeBytes: pdf.length,
+    });
   });
 
 });
