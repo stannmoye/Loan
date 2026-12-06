@@ -188,8 +188,8 @@ export async function reviewApplicationDocumentSubmission(
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT id, document_request_id, application_id, customer_id, scan_status, upload_status, review_status
-         FROM application_document_submissions WHERE id = ? FOR UPDATE`,
-      [submissionId],
+         FROM application_document_submissions WHERE id = ? AND application_id = ? AND document_request_id = ? FOR UPDATE`,
+      [submissionId, applicationId, requestId],
     );
     const submission = rows[0];
     if (!submission) throw new ApplicationDocumentError('Document submission not found', 404);
