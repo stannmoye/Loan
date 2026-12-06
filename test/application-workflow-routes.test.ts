@@ -63,7 +63,7 @@ describe('application workflow staff routes', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(authorize).toHaveBeenCalledWith(expect.anything(), 'applications:review');
-    expect(service.rescanDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer');
+    expect(service.rescanDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer', undefined);
     await app.close();
   });
 
@@ -78,7 +78,7 @@ describe('application workflow staff routes', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(authorize).toHaveBeenCalledWith(expect.anything(), 'applications:review');
-    expect(service.downloadDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer');
+    expect(service.downloadDocument).toHaveBeenCalledWith(id, requestId, submissionId, 'staff-reviewer', undefined);
     await app.close();
   });
 
