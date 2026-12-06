@@ -277,6 +277,36 @@ try {
        VALUES (?, 'staff', 'ci-reviewer', 'document.requested', 'Required to complete application review')`,
       [documentId],
     );
+    const documentSubmissionId = randomUUID();
+    await db.execute(
+      `INSERT INTO application_document_submissions
+        (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+         original_filename, mime_type, size_bytes, sha256, upload_status, scan_status, review_status, upload_expires_at)
+       VALUES (?, ?, ?, ?, 1, ?, 'proof-of-address.pdf', 'application/pdf', 250000, ?, 'pending_upload', 'pending', 'pending', DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL 10 MINUTE))`,
+      [documentSubmissionId, documentId, applicationId, workflowCustomerId,
+        `customers/${workflowCustomerId}/applications/${applicationId}/documents/${documentId}/${documentSubmissionId}`,
+        'a'.repeat(64)],
+    );
+    await db.execute(
+      "UPDATE application_document_requests SET status = 'uploaded_pending_scan' WHERE id = ?",
+      [documentId],
+    );
+    await db.execute(
+      `INSERT INTO application_document_submission_events
+        (submission_id, actor_type, actor_id, event_type, reason)
+       VALUES (?, 'customer', ?, 'document.uploaded_scan_pending', 'Upload metadata verified; scan pending')`,
+      [documentSubmissionId, 'customer:' + workflowCustomerId],
+    );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_document_submissions
+          (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+           original_filename, mime_type, size_bytes)
+         VALUES (?, ?, ?, ?, 2, 'wrong-owner-key', 'proof.pdf', 'application/pdf', 250000)`,
+        [randomUUID(), documentId, applicationId, randomUUID()],
+      ),
+      'a document submission attached to another customer',
+    );
     const [workflowV2Insert] = await db.execute(
       `INSERT INTO application_workflow_definitions (workflow_code, version_number, definition_json, active, created_by)
        SELECT workflow_code, 2, definition_json, 0, 'ci-workflow-author'
@@ -342,7 +372,7 @@ try {
     await db.rollback();
   }
 
-  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, and customer-owned document request constraints.');
+  console.log('MySQL 8.4 integration checks passed: catalogue seed, disabled corridors, product approval constraints, rollback, customer identity/session/consent history, versioned workflow/form definitions, active-version switching, immutable workflow/form snapshots, encrypted form response versions, transitions, customer-owned document request/submission constraints and scan-gated document metadata.');
 } finally {
   await db.end();
 }
