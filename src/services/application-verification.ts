@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { pool } from '../db/pool.js';
 import type { CreateVerificationCaseInput, VerificationProvider, VerificationProviderRequest, VerificationReviewInput } from '../domain/application-verification.js';
@@ -94,11 +94,15 @@ export async function runApplicationVerificationProviderCheck(
   const result = await provider.verify(request);
   if (!/^[a-z0-9][a-z0-9_-]{1,79}$/i.test(result.providerCode) ||
       !/^[a-z0-9][a-z0-9_.-]{1,99}$/i.test(result.resultCode) ||
-      !result.summary.trim() || result.summary.length > 1000 ||
+      !['unconfigured', 'sandbox', 'production'].includes(result.environment) ||
+      !['verified', 'not_verified', 'inconclusive', 'unavailable'].includes(result.outcome) ||
       (result.resultDigest !== undefined && !/^[a-fA-F0-9]{64}$/.test(result.resultDigest)) ||
-      (result.providerReference !== undefined && (result.providerReference.length > 160 || /[\r\n]/.test(result.providerReference)))) {
+      (result.providerReference !== undefined && !/^[a-zA-Z0-9._:-]{1,160}$/.test(result.providerReference)) ||
+      (result.receivedAt !== undefined && !Number.isFinite(new Date(result.receivedAt).getTime()))) {
     throw new ApplicationVerificationError('Verification provider returned invalid result metadata', 502);
   }
+  // Store only a server-authored, non-sensitive summary. Provider references are
+  // hashed so external correlation IDs cannot accidentally expose customer data.
   const connection = await pool.getConnection();
   const resultId = randomUUID();
   const nextStatus = result.outcome === 'unavailable' ? 'provider_unavailable' : 'requires_manual_review';
