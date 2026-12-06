@@ -1,4 +1,4 @@
-## 2026-12-06 — Encrypted customer document submission (backend CI passed; portal browser checks pending)
+## 2026-12-06 — Encrypted customer document submission (backend and portal CI passed)
 
 ### Implemented on `codex/loan-workflow-engine`
 
@@ -18,7 +18,7 @@
 ### Verification
 
 - Stage 1 CI passed on exact backend commit `d5870c3f36832e509d8b7146fa2e1aba4603c261`: TypeScript build, API startup, Vitest, static checks, MySQL 8.4 migrations, seed and integration tests. [Run 47646117539](https://github.com/stannmoye/Loan/actions/runs/47646117539).
-- Portal CI for the same commit is still running its Chromium desktop/mobile browser checks; frontend build, interaction tests and deployment image build have passed.
+- Portal CI passed on the same commit: frontend type-check/build, interaction tests, deployment image build, Chromium desktop/mobile browser checks and browser QA artifact upload. [Run 47646117522](https://github.com/stannmoye/Loan/actions/runs/47646117522).
 - PR #4 remains open and unmerged. The production identity provider and persistent storage volume are not configured.
 
 ---
