@@ -6,8 +6,8 @@
 ## Summary
 
 - Features in scope: 60
-- `NOT STARTED`: 39
-- `IN PROGRESS`: 21
+- `NOT STARTED`: 38
+- `IN PROGRESS`: 22
 - `IMPLEMENTED — NOT VERIFIED`: 0
 - `VERIFIED IN TEST ENVIRONMENT`: 0
 - `AVAILABLE IN PRODUCTION`: 0
@@ -116,6 +116,8 @@ The starter archive and project have been adopted at repository root. Catalogue-
 | 60 | Testing, deployment and monitoring | IN PROGRESS | Root TypeScript/Vitest/static and MySQL 8.4 CI are rerun for every Stage 2 identity increment. The latest revision adds migration 004 and case-sensitive identity integration checks; its exact-head CI is pending. Production monitoring, key custody, performance, rollback and restore evidence remain. |
 
 ## Evidence updates
+
+| 2026-12-06 | Staff review and structured document-request workflow, exact head `2ed1045f44f98a5325909f18880e5b9bd039945f` | PASS: Stage 1 CI [47642192211](https://github.com/stannmoye/Loan/actions/runs/47642192211) passed backend build, Vitest, static checks, migration 006, seed and MySQL 8.4 integration. Portal CI [47642192162](https://github.com/stannmoye/Loan/actions/runs/47642192162) passed frontend build, interaction tests, deployment image build and desktop/mobile Playwright checks. Production integrations remain unconfigured. |
 
 | 2026-12-06 | Staff application review API branch head `1033feb06df57dcd737c58ad2f75b57d7801d3e6` | PASS: GitHub Actions Stage 1 CI run [47641109531](https://github.com/stannmoye/Loan/actions/runs/47641109531) completed build, unit tests, static checks, MySQL 8.4 migrations, seed and integration. This run predates the subsequent route-factory and route-test commits; exact-head CI is pending. |
 
