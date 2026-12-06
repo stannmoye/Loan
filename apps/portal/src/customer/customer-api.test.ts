@@ -331,4 +331,48 @@ describe("customer API client", () => {
     expect(blockedFetch).not.toHaveBeenCalled();
   });
 
+
+
+  it("uploads document bytes only to the same-origin Loan API and completes the server-side workflow", async () => {
+    const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      requests.push({ input, init });
+      const url = String(input);
+      if (url.endsWith('/upload-grant')) {
+        return response(201, { data: {
+          submissionId: 'submission-123',
+          revisionNumber: 1,
+          upload: {
+            url: '/api/v1/customer/me/document-submissions/submission-123/content',
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/pdf' },
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          },
+        } });
+      }
+      if (init?.method === 'PUT') return { ok: true, status: 200 } as Response;
+      return response(200, { data: {
+        submissionId: 'submission-123', uploadStatus: 'uploaded', scanStatus: 'unavailable', requestStatus: 'uploaded_pending_scan',
+      } });
+    };
+    const getAccessToken = vi.fn(async () => 'fresh-document-token');
+    const api = createCustomerApiClient({
+      baseUrl: 'https://api.example.test',
+      getAccessToken,
+      fetchImpl,
+    });
+    const file = new File(['%PDF-1.7\nvalid fixture'], 'proof.pdf', { type: 'application/pdf' });
+
+    await expect(api.uploadApplicationDocument?.('application-123', 'request-123', file))
+      .resolves.toMatchObject({ submissionId: 'submission-123', scanStatus: 'unavailable' });
+    expect(requests).toHaveLength(3);
+    expect(requests[0]?.input).toBe('https://api.example.test/api/v1/customer/me/applications/application-123/documents/request-123/upload-grant');
+    expect(requests[1]?.input).toBe('https://api.example.test/api/v1/customer/me/document-submissions/submission-123/content');
+    expect(requests[1]?.init?.method).toBe('PUT');
+    expect(requests[1]?.init?.body).toBe(file);
+    expect((requests[1]?.init?.headers as Record<string, string>).Authorization).toBe('Bearer fresh-document-token');
+    expect(requests[2]?.input).toBe('https://api.example.test/api/v1/customer/me/applications/application-123/documents/request-123/submissions/submission-123/complete');
+    expect(getAccessToken).toHaveBeenCalledTimes(3);
+  });
+
 });
