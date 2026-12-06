@@ -31,6 +31,7 @@ export interface DocumentStorageProvider {
   readStoredObject?(storageKey: string): Promise<StoredDocumentContent | null>;
   deleteStagedObject?(storageKey: string): Promise<void>;
   quarantineObject?(storageKey: string): Promise<void>;
+  readQuarantinedObject?(storageKey: string): Promise<StoredDocumentContent | null>;
 }
 export interface DocumentScanner {
   scan(storageKey: string): Promise<'clean' | 'infected' | 'unavailable'>;
@@ -240,6 +241,17 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       if ((error as { code?: string }).code === 'ENOENT') return;
       throw error;
     }
+  }
+  async readQuarantinedObject(storageKey: string): Promise<StoredDocumentContent | null> {
+    const parts = parseStorageKey(storageKey);
+    const filePath = path.resolve(this.root(), 'quarantine', ...parts);
+    if (!filePath.startsWith(path.resolve(this.root()) + path.sep)) return null;
+    try {
+      const encrypted = await readFile(filePath);
+      const bytes = decryptDocument(encrypted, this.encryptionKey(), storageKey);
+      const contentType = contentTypeFromBytes(bytes);
+      return contentType ? { contentType, bytes } : null;
+    } catch { return null; }
   }
   async deleteStagedObject(storageKey: string): Promise<void> {
     try { await unlink(this.stagingPath(storageKey)); }
