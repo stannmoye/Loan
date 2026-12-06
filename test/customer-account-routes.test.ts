@@ -65,7 +65,7 @@ function makeOptions(overrides: Partial<CustomerAccountRouteOptions> = {}) {
   const service = overrides.service ?? makeService();
   const applicationService = overrides.applicationService ?? ({
     create: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'draft' })),
-    get: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'draft', timeline: [] })),
+    get: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'awaiting_documents', timeline: [], documents: [{ id: 'f48d7f98-4da7-4550-a1a3-38c32ed5b4e6', document_type: 'proof_of_address', title: 'Recent proof of address', status: 'requested' }] })),
     list: vi.fn(async () => []),
     submit: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'submitted' })),
     withdraw: vi.fn(async () => ({ id: 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6', status: 'withdrawn' })),
@@ -327,6 +327,24 @@ describe('customer account API route contracts', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(options.applicationService?.create).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+
+  it('returns document requests for the authenticated customer application', async () => {
+    const { options } = makeOptions();
+    const app = await createApp(options);
+    const applicationId = 'a48d7f98-4da7-4550-a1a3-38c32ed5b4e6';
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/customer/me/applications/${applicationId}`,
+      headers: { authorization: 'Bearer valid-customer-test-token' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.documents).toMatchObject([
+      { document_type: 'proof_of_address', title: 'Recent proof of address', status: 'requested' },
+    ]);
+    expect(options.applicationService?.get).toHaveBeenCalledWith(customerContext, applicationId);
     await app.close();
   });
 
