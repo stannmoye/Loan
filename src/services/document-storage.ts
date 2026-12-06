@@ -144,14 +144,30 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       throw new Error('Unsupported document type or size');
     }
     if (contentTypeFromBytes(bytes) !== contentType) throw new Error('Document signature does not match declared type');
-    const encryptedBytes = encryptDocument(bytes, this.encryptionKey(), storageKey);
+    const key = this.encryptionKey();
     const target = this.stagingPath(storageKey);
-    try {
-      await stat(this.objectPath(storageKey));
-      throw Object.assign(new Error('Document object is already finalized'), { code: 'EEXIST' });
-    } catch (error) {
-      if ((error as { code?: string }).code !== 'ENOENT') throw error;
+    const finalPath = this.objectPath(storageKey);
+    const incomingHash = createHash('sha256').update(bytes).digest('hex');
+    const existingMatches = async (filePath: string): Promise<boolean | null> => {
+      try {
+        const existing = decryptDocument(await readFile(filePath), key, storageKey);
+        return createHash('sha256').update(existing).digest('hex') === incomingHash;
+      } catch (error) {
+        if ((error as { code?: string }).code === 'ENOENT') return null;
+        return false;
+      }
+    };
+    const finalizedMatch = await existingMatches(finalPath);
+    if (finalizedMatch === true) {
+      try { await unlink(target); } catch { /* No incomplete copy to remove. */ }
+      return;
     }
+    if (finalizedMatch === false) throw Object.assign(new Error('A different immutable document already exists'), { code: 'EEXIST' });
+    const stagedMatch = await existingMatches(target);
+    if (stagedMatch === true) return;
+    if (stagedMatch === false) throw Object.assign(new Error('A different document upload is already staged'), { code: 'EEXIST' });
+
+    const encryptedBytes = encryptDocument(bytes, key, storageKey);
     await mkdir(this.root(), { recursive: true, mode: 0o700 });
     await chmod(this.root(), 0o700);
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
@@ -169,6 +185,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       await handle.close();
     }
   }
+
   async finalizeUploadedObject(storageKey: string): Promise<(StoredDocumentMetadata & { immutableStorageKey: string }) | null> {
     const staged = this.stagingPath(storageKey);
     const finalPath = this.objectPath(storageKey);
