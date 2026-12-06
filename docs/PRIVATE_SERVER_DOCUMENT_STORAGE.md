@@ -18,7 +18,7 @@ All customer and application documents are stored on the Loan application server
 - Browser uploads travel to the authenticated Loan API over HTTPS; the API validates customer ownership and the pending document request before accepting bytes.
 - Enforce a 10 MB HTTP body limit at the API route and independently compare actual received bytes with the authorized size. Allow only PDF, JPEG and PNG and verify file signatures; do not trust the browser MIME type. The current API parser buffers at most one 10 MB document per request; a future streaming implementation should replace this bounded buffer if upload concurrency or file-size limits increase.
 - Calculate SHA-256 from the stored server-side bytes during finalization and compare any supplied checksum before marking the upload complete.
-- Write to a uniquely named staging file using exclusive creation. Finalize atomically into a server-generated immutable object key only after upload validation.
+- Write to a uniquely named staging file using exclusive creation. Finalize atomically into a server-generated immutable object key only after upload validation. Repeated identical PUT bytes are idempotent; different bytes cannot replace an existing staged or finalized object.
 - Downloads pass through the API after customer/staff authorization and scan/review checks. Never return a filesystem path or public static URL.
 - Responses use `Cache-Control: no-store`, safe content disposition and `X-Content-Type-Options: nosniff`.
 
