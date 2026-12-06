@@ -94,7 +94,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
   }
   async createUploadGrant(input: DocumentUploadGrantInput): Promise<DocumentUploadGrant> {
     parseStorageKey(input.storageKey);
-    this.root();
+    if (!await this.isReady()) throw new DocumentStorageUnavailableError();
     if (!ALLOWED_TYPES.has(input.contentType) || input.maxBytes < 1 || input.maxBytes > MAX_DOCUMENT_BYTES) {
       throw new Error('Unsupported document type or size');
     }
