@@ -57,3 +57,6 @@ export function validateApplicationFormAnswers(definition: unknown, answers: unk
   }
   return errors.length ? { success: false, errors } : { success: true, data: values };
 }
+
+export const applicationFormDraftSchema = applicationFormDefinitionSchema.omit({ version: true });
+export type ApplicationFormDraftInput = z.infer<typeof applicationFormDraftSchema>;
