@@ -108,11 +108,14 @@ export async function transitionManualUnderwritingCase(
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, status FROM manual_underwriting_cases WHERE id = ? FOR UPDATE',
+      'SELECT id, status, opened_by FROM manual_underwriting_cases WHERE id = ? FOR UPDATE',
       [caseId],
     );
     if (!rows[0]) throw new ManualUnderwritingError('Underwriting case not found', 404);
     const from = String(rows[0].status) as UnderwritingCaseStatus;
+    if (toStatus === 'in_review' && String(rows[0].opened_by) === actorId) {
+      throw new ManualUnderwritingError('The case author cannot assign themselves as the independent reviewer', 403);
+    }
     if (!validateUnderwritingCaseTransition(from, toStatus)) {
       throw new ManualUnderwritingError(`Underwriting case cannot move from ${from} to ${toStatus}`, 409);
     }
