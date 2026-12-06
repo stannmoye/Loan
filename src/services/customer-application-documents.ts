@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, unlink, writeFile } from 'node:fs/promises';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { CustomerContext } from './customer-identity.js';
 import { pool } from '../db/pool.js';
 import {
-  normalizeCustomerDocumentFilename, validateCustomerDocument,
+  encryptCustomerDocument, normalizeCustomerDocumentFilename, validateCustomerDocument,
   type CustomerDocumentContentType,
 } from '../domain/customer-application-documents.js';
 
@@ -18,11 +18,14 @@ export class CustomerDocumentUploadError extends Error {
 
 export async function uploadCustomerApplicationDocument(
   context: CustomerContext, applicationId: string, documentRequestId: string,
-  filename: string | undefined, contentType: string | undefined, bytes: Buffer, storageDirectory: string,
+  filename: string | undefined, contentType: string | undefined, bytes: Buffer, storageDirectory: string, encryptionKeyHex: string,
 ) {
   if (!isAbsolute(storageDirectory)) throw new CustomerDocumentUploadError('Document storage must use an absolute server path', 503);
   const safeFilename = normalizeCustomerDocumentFilename(filename);
   const file = validateCustomerDocument(contentType, bytes);
+  if (!/^[a-fA-F0-9]{64}$/.test(encryptionKeyHex)) throw new CustomerDocumentUploadError('Document encryption is not configured', 503);
+  const contextAad = [context.customerId, applicationId, documentRequestId].join(':');
+  const encryptedBytes = encryptCustomerDocument(bytes, encryptionKeyHex, contextAad);
   const connection = await pool.getConnection();
   const uploadId = randomUUID();
   const storageKey = [context.customerId, applicationId, uploadId + '.quarantine'].join('/');
@@ -48,8 +51,14 @@ export async function uploadCustomerApplicationDocument(
       throw new CustomerDocumentUploadError('This document request is not awaiting a new submission');
     }
 
-    await mkdir(resolve(storageDirectory, context.customerId, applicationId), { recursive: true, mode: 0o700 });
-    await writeFile(absolutePath, bytes, { flag: 'wx', mode: 0o600 });
+    await mkdir(storageDirectory, { recursive: true, mode: 0o700 });
+    await chmod(storageDirectory, 0o700);
+    const customerDirectory = resolve(storageDirectory, context.customerId);
+    const applicationDirectory = resolve(customerDirectory, applicationId);
+    await mkdir(applicationDirectory, { recursive: true, mode: 0o700 });
+    await chmod(customerDirectory, 0o700);
+    await chmod(applicationDirectory, 0o700);
+    await writeFile(absolutePath, encryptedBytes, { flag: 'wx', mode: 0o600 });
     fileCreated = true;
     await connection.execute(
       `INSERT INTO customer_application_document_uploads
