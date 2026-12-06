@@ -100,6 +100,12 @@ describe("CustomerExperience", () => {
         event_type: "customer.application.submitted", from_status: "draft",
         to_status: "submitted", created_at: "2026-11-20T09:00:00.000Z",
       }],
+      documents: [{
+        id: "document-request-1", document_type: "proof_of_address",
+        title: "Recent proof of address", instructions: "Upload a recent utility bill.",
+        status: "requested", requested_at: "2026-11-20T09:00:00.000Z",
+        reviewed_at: null, review_reason: null,
+      }],
     };
     const api: CustomerApplicationApi = {
       listApplications: vi.fn(async () => [record]),
@@ -114,6 +120,9 @@ describe("CustomerExperience", () => {
     expect(screen.getByText("NGN 1250.00")).toBeInTheDocument();
     expect(screen.getAllByText("Submitted").length).toBeGreaterThan(0);
     expect(screen.getByText(/customer application submitted/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Information requested" })).toBeInTheDocument();
+    expect(screen.getByText("Recent proof of address")).toBeInTheDocument();
+    expect(screen.getByText(/secure file upload and resubmission are not enabled yet/i)).toBeInTheDocument();
     expect(api.listApplications).toHaveBeenCalledTimes(1);
     expect(api.getApplication).toHaveBeenCalledWith(record.id);
     expect(screen.queryByText(/illustrative preview/i)).not.toBeInTheDocument();
