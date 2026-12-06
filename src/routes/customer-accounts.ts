@@ -270,6 +270,8 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const body = documentUploadRequestSchema.safeParse(request.body);
       if (!applicationId.success || !requestId.success) return reply.code(400).send({ error: 'Invalid application or document request identifier' });
       if (!body.success) return reply.code(400).send({ error: 'Invalid document upload metadata', details: body.error.flatten() });
+      reply.header('Cache-Control', 'no-store');
+      reply.header('Pragma', 'no-cache');
       return reply.code(201).send({ data: await applicationService.createDocumentUpload(context, applicationId.data, requestId.data, body.data) });
     });
 
@@ -290,6 +292,8 @@ export function buildCustomerAccountRoutes(options: CustomerAccountRouteOptions)
       const requestId = z.string().uuid().safeParse(request.params.requestId);
       const submissionId = z.string().uuid().safeParse(request.params.submissionId);
       if (!applicationId.success || !requestId.success || !submissionId.success) return reply.code(400).send({ error: 'Invalid application or document identifier' });
+      reply.header('Cache-Control', 'no-store');
+      reply.header('Pragma', 'no-cache');
       return { data: await applicationService.getDocumentDownload(context, applicationId.data, requestId.data, submissionId.data) };
     });
 
