@@ -590,3 +590,13 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Added Fastify route tests and MySQL 8.4 integration coverage for request validation, authenticated staff attribution, document ownership and application status/timeline changes.
 - CI runs for the document-request commits are in progress; no green result is claimed until the latest branch head completes.
 - Important boundary: this is the structured request/metadata foundation only. Binary uploads, malware scanning, object storage, signed URLs, authenticity checks, staff document review and customer resubmission are not yet implemented or enabled.
+
+
+## 2026-12-06 — Customer visibility for requested application evidence
+
+- Customer application detail now returns document requests filtered by both application ID and the verified customer ID. Staff case detail returns the same request records for reviewers.
+- The customer portal API types now model document-request status, instructions and timestamps. The live application-detail view displays requested evidence requirements and explicitly states that secure upload/resubmission is not yet enabled.
+- Added backend route and portal API/component tests for customer-scoped visibility and rendering of requested evidence.
+- The corrected backend Stage 1 CI passed on `de887ff67bc2a6d7ab22f21d2ea17416c486c44c` (run [47642044078](https://github.com/stannmoye/Loan/actions/runs/47642044078)), including migration 006 and MySQL application/document ownership integration coverage.
+- Portal CI for the customer-facing evidence display and the exact latest combined branch head is still running. Do not treat the prior backend green run as verification of the later customer-route/UI test commits.
+- The portal still does not accept file uploads. This work surfaces actual staff-created requirements only when a trusted application API is configured; sample/preview mode remains separate.
