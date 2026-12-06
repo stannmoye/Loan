@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { assertIndependentVerificationReviewer } from '../src/services/application-verification.js';
 import {
   createVerificationCaseSchema,
   unavailableVerificationProvider,
@@ -60,4 +61,10 @@ describe('application verification contract', () => {
     });
     expect(result.outcome).not.toBe('verified');
   });
+
+  it('prevents a verification case creator from reviewing their own case', () => {
+    expect(() => assertIndependentVerificationReviewer('staff-maker', 'staff-maker')).toThrow(/cannot review their own/i);
+    expect(() => assertIndependentVerificationReviewer('staff-maker', 'staff-checker')).not.toThrow();
+  });
+
 });
