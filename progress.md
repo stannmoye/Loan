@@ -552,3 +552,33 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Reworked the closing Help Centre banner with a more prominent support action, restrained decorative detail and improved small-screen layout.
 - Preserved existing category content and navigation; no lending offers, rates, product eligibility or personalized financial recommendations were added.
 - Automated tests and browser visual verification remain deferred under the current design-first instruction; this increment is not runtime-verified.
+
+
+## 2026-12-06 — Stage 6 application workflow and document request foundation
+
+### Implemented on `feat/stage-6-application-workflow`
+
+- Added migration `006_application_workflow_and_documents.sql`: versioned workflow definitions, one workflow instance per application, append-only staff transition history, customer-scoped document requests and immutable document-request events. Existing applications receive workflow instances during migration.
+- New applications pin the active workflow definition version in the same transaction as application creation. Submission, withdrawal and staff transitions keep the workflow stage synchronized with the application status.
+- Added a constrained initial state machine: submitted → under review → awaiting documents → under review. The engine rejects unconfigured transitions, requires a meaningful reason and does not expose approval, decline, funding or payment transitions.
+- Added permission-protected staff endpoints for review queue, application review detail, stage transitions and document requests. All staff actions record actor/reason in application history and the general audit log within the transaction.
+- Added a customer-authenticated endpoint to list document requests for the caller's own application only.
+- Added domain tests for permitted/forbidden transitions, reason requirements, strict request validation and duplicate document-code rejection.
+
+### Boundaries and outstanding work
+
+- Document requests are metadata only. No file upload is accepted: private object storage, malware scanning, file validation, access grants and retention controls are not configured. The portal must continue to show uploads as unavailable.
+- This is not a configurable workflow editor, KYC/verification provider, underwriting decision, offer, contract, disbursement, repayment, ledger or payment implementation.
+- The feature register remains `IN PROGRESS`; no Stage 6 acceptance gate is claimed complete.
+
+### Verification
+
+- Repository write access confirmed by successful creation of the feature branch and sequential commits.
+- Domain tests were added but have not yet been executed in this environment. TypeScript build, full Vitest suite, migration/seed and MySQL 8.4 integration checks are pending exact-head CI.
+- No production provider, jurisdiction, document storage or lending corridor is enabled.
+
+### Next gate
+
+- Run exact-head backend CI and fix compile/unit/static/MySQL failures.
+- Add MySQL integration coverage for workflow backfill, application-to-instance consistency, transaction rollback, transition ordering and customer document isolation.
+- Then add secure document-storage adapter contracts and staff/customer UI integration only after its provider/security configuration is selected.
