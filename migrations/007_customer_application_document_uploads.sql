@@ -28,5 +28,6 @@ CREATE TABLE IF NOT EXISTS customer_application_document_uploads (
     (reviewed_at IS NOT NULL AND reviewed_by IS NOT NULL)
   ),
   INDEX idx_document_upload_request (document_request_id, uploaded_at, id),
+  INDEX idx_document_upload_application (application_id, document_request_id, uploaded_at),
   INDEX idx_document_upload_quarantine (status, uploaded_at)
 ) ENGINE=InnoDB;
