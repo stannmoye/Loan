@@ -90,7 +90,7 @@ export type RiskPolicyDefinition = {
 export type AdminOperationsApi = {
   listVerificationCases(filters?: { limit?: number; status?: VerificationCaseStatus; verificationType?: VerificationType }): Promise<VerificationCase[]>;
   getVerificationCase(caseId: string): Promise<VerificationCase>;
-  createVerificationCase(applicationId: string, input: CreateVerificationCaseInput): Promise<Pick<VerificationCase, "id" | "application_id" | "verification_type" | "status">>;
+  createVerificationCase(applicationId: string, input: CreateVerificationCaseInput): Promise<{ id: string; applicationId: string; verificationType: VerificationType; status: VerificationCaseStatus }>;
   runVerificationProviderCheck(caseId: string): Promise<{ resultId: string; caseId: string; outcome: VerificationProviderResult["outcome"]; status: VerificationCaseStatus }>;
   reviewVerificationCase(caseId: string, input: VerificationReviewInput): Promise<{ reviewId: string; caseId: string; decision: VerificationReviewInput["decision"]; status: VerificationCaseStatus }>;
   listRiskPolicyVersions(policyCode?: string): Promise<RiskPolicyVersion[]>;
@@ -179,23 +179,23 @@ export function createAdminOperationsApiClient(options: AdminOperationsApiClient
       return request<VerificationCase>("/api/v1/admin/verifications/" + encodeURIComponent(caseId), "GET");
     },
     createVerificationCase(applicationId, input) {
-      return request("/api/v1/admin/applications/" + encodeURIComponent(applicationId) + "/verifications", "POST", input);
+      return request<{ id: string; applicationId: string; verificationType: VerificationType; status: VerificationCaseStatus }>("/api/v1/admin/applications/" + encodeURIComponent(applicationId) + "/verifications", "POST", input);
     },
     runVerificationProviderCheck(caseId) {
-      return request("/api/v1/admin/verifications/" + encodeURIComponent(caseId) + "/provider-check", "POST");
+      return request<{ resultId: string; caseId: string; outcome: VerificationProviderResult["outcome"]; status: VerificationCaseStatus }>("/api/v1/admin/verifications/" + encodeURIComponent(caseId) + "/provider-check", "POST");
     },
     reviewVerificationCase(caseId, input) {
-      return request("/api/v1/admin/verifications/" + encodeURIComponent(caseId) + "/review", "POST", input);
+      return request<{ reviewId: string; caseId: string; decision: VerificationReviewInput["decision"]; status: VerificationCaseStatus }>("/api/v1/admin/verifications/" + encodeURIComponent(caseId) + "/review", "POST", input);
     },
     listRiskPolicyVersions(policyCode) {
       const query = policyCode ? "?policyCode=" + encodeURIComponent(policyCode) : "";
       return request<RiskPolicyVersion[]>("/api/v1/admin/risk-policies" + query, "GET");
     },
     createRiskPolicyDraft(input) {
-      return request("/api/v1/admin/risk-policies", "POST", input);
+      return request<{ id: number; policyCode: string; versionNumber: number; status: "draft"; definitionSha256: string }>("/api/v1/admin/risk-policies", "POST", input);
     },
     publishRiskPolicy(policyId) {
-      return request("/api/v1/admin/risk-policies/" + encodeURIComponent(String(policyId)) + "/publish", "POST");
+      return request<{ id: number; policyCode: string; versionNumber: number; status: "published"; publishedBy: string }>("/api/v1/admin/risk-policies/" + encodeURIComponent(String(policyId)) + "/publish", "POST");
     },
   };
 }
