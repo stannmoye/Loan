@@ -10,6 +10,11 @@ export class ApplicationRiskPolicyError extends Error {
   }
 }
 
+export function assertIndependentRiskPolicyPublisher(authorId: string, publisherId: string): void {
+  if (authorId === publisherId) throw new ApplicationRiskPolicyError('The risk policy author cannot publish their own version', 403);
+}
+
+
 function canonicalize(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonicalize).join(',') + ']';
   if (value && typeof value === 'object') {
@@ -77,7 +82,7 @@ export async function publishApplicationRiskPolicy(policyId: number, actorId: st
     const policy = rows[0];
     if (!policy) throw new ApplicationRiskPolicyError('Risk policy version not found', 404);
     if (String(policy.status) !== 'draft') throw new ApplicationRiskPolicyError('Only a draft risk policy can be published');
-    if (String(policy.created_by) === actorId) throw new ApplicationRiskPolicyError('The risk policy author cannot publish their own version', 403);
+    assertIndependentRiskPolicyPublisher(String(policy.created_by), actorId);
     await connection.execute(
       "UPDATE application_risk_policy_versions SET status = 'superseded' WHERE policy_code = ? AND status = 'published'",
       [policy.policy_code],
