@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { access, chmod, link, mkdir, open, readFile, stat, statfs, unlink } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { env } from '../config/env.js';
 import { promisify } from 'node:util';
 
@@ -258,14 +259,11 @@ export class ClamAvDocumentScanner implements DocumentScanner {
       storedPath = path.resolve(this.storageRoot, 'objects', ...parseStorageKey(storageKey));
       if (!storedPath.startsWith(path.resolve(this.storageRoot) + path.sep)) return 'unavailable';
     } catch { return 'unavailable'; }
-    const tempDirectory = path.resolve(this.storageRoot, '.scan');
-    const tempPath = path.join(tempDirectory, randomUUID() + '.document');
+    const tempPath = path.join(tmpdir(), randomUUID() + '.loan-document-scan');
     try {
       const encrypted = await readFile(storedPath);
       const bytes = decryptDocument(encrypted, parseEncryptionKey(this.encryptionKeyHex));
       if (!contentTypeFromBytes(bytes)) return 'unavailable';
-      await mkdir(tempDirectory, { recursive: true, mode: 0o700 });
-      await chmod(tempDirectory, 0o700);
       const handle = await open(tempPath, 'wx', 0o600);
       try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
       try {
