@@ -32,7 +32,9 @@ describe('document upload expiry job', () => {
   });
 
   it('expires pending grants in a bounded transaction and records both event streams', async () => {
-    await expect(expirePendingDocumentUploads(50)).resolves.toEqual({ expiredCount: 2, scannedCount: 2 });
+    const storage = { deleteStagedObject: vi.fn(async () => undefined) };
+    await expect(expirePendingDocumentUploads(50, storage as never)).resolves.toEqual({ expiredCount: 2, scannedCount: 2, cleanupFailedCount: 0 });
+    expect(storage.deleteStagedObject).toHaveBeenCalledTimes(2);
     expect(connection.beginTransaction).toHaveBeenCalledOnce();
     expect(connection.commit).toHaveBeenCalledOnce();
     expect(connection.rollback).not.toHaveBeenCalled();
