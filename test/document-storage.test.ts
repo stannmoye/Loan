@@ -1,0 +1,64 @@
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ServerFilesystemDocumentStorageProvider } from '../src/services/document-storage.js';
+
+const storageKey = 'customers/11111111-1111-4111-8111-111111111111/applications/22222222-2222-4222-8222-222222222222/documents/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444';
+const pdf = Buffer.from('%PDF-1.7\nserver stored test document\n');
+
+describe('server filesystem document storage', () => {
+  let root: string | undefined;
+  afterEach(async () => {
+    if (root) await rm(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  it('stores uploads privately, finalizes immutably and verifies the content checksum', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    const grant = await storage.createUploadGrant({
+      storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
+    });
+    expect(grant.url).toContain('/api/v1/customer/me/document-submissions/');
+    expect(grant.method).toBe('PUT');
+
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    const result = await storage.finalizeUploadedObject(storageKey);
+    expect(result).toMatchObject({
+      immutableStorageKey: storageKey,
+      contentType: 'application/pdf',
+      sizeBytes: pdf.length,
+    });
+    expect(result?.sha256).toMatch(/^[a-f0-9]{64}$/);
+
+    const content = await storage.readStoredObject(storageKey);
+    expect(content?.bytes.equals(pdf)).toBe(true);
+    const filePath = path.join(root, 'objects', ...storageKey.split('/'));
+    expect((await stat(filePath)).mode & 0o777).toBe(0o400);
+    await expect(readFile(filePath)).resolves.toEqual(pdf);
+  });
+
+  it('rejects path traversal and content-type spoofing', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    await expect(storage.storeUploadedBytes('../outside', 'application/pdf', pdf)).rejects.toThrow();
+    await expect(storage.storeUploadedBytes(storageKey, 'image/png', pdf)).rejects.toThrow(/signature/i);
+  });
+
+  it('does not overwrite an already finalized immutable object', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await storage.finalizeUploadedObject(storageKey);
+    await expect(storage.storeUploadedBytes(storageKey, 'application/pdf', pdf)).resolves.toBeUndefined();
+    await expect(storage.finalizeUploadedObject(storageKey)).rejects.toMatchObject({ code: 'EEXIST' });
+  });
+
+  it('fails closed when the persistent storage root is not configured', async () => {
+    const storage = new ServerFilesystemDocumentStorageProvider(null);
+    await expect(storage.createUploadGrant({
+      storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
+    })).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
