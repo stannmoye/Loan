@@ -132,6 +132,8 @@ export type CustomerApplicationApi = {
   listApplicationDocuments(applicationId: string): Promise<CustomerDocumentRequest[]>;
   submitApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
   withdrawApplication(applicationId: string): Promise<{ id: string; status: CustomerApplicationStatus }>;
+  uploadApplicationDocument?(applicationId: string, requestId: string, file: File): Promise<{ submissionId: string; uploadStatus: string; scanStatus: string; requestStatus: string }>;
+  downloadApplicationDocument?(applicationId: string, requestId: string, submissionId: string): Promise<Blob>;
 };
 
 export class CustomerApiError extends Error {
@@ -173,6 +175,28 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
   }
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
+
+  async function authenticatedToken(): Promise<string> {
+    let token: string | null;
+    try { token = await options.getAccessToken(); } catch {
+      throw new CustomerApiError("Customer session could not be verified", 503);
+    }
+    if (!token || token.trim() !== token || /\s/.test(token)) {
+      throw new CustomerApiError("A signed-in customer session is required", 401);
+    }
+    return token;
+  }
+
+  async function sameOriginUrl(value: string): Promise<string> {
+    let target: URL;
+    try { target = new URL(value, baseUrl + "/"); } catch {
+      throw new CustomerApiError("Customer service returned an invalid document URL", 502);
+    }
+    if (target.origin !== parsedBase.origin || target.username || target.password || target.hash) {
+      throw new CustomerApiError("Customer service returned an unsafe document URL", 502);
+    }
+    return target.toString();
+  }
 
   async function request<T>(
     path: string,
@@ -276,6 +300,72 @@ export function createCustomerApiClient(options: CustomerApiClientOptions) {
       return request<CustomerDocumentRequest[]>(
         "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) + "/documents", "GET",
       );
+    },
+    async uploadApplicationDocument(applicationId: string, requestId: string, file: File) {
+      if (!(file instanceof Blob) || file.size < 1 || file.size > 10 * 1024 * 1024) {
+        throw new CustomerApiError("Choose a document between 1 byte and 10 MB", 413);
+      }
+      if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+        throw new CustomerApiError("Only PDF, JPEG and PNG documents are supported", 415);
+      }
+      const grant = await request<{
+        submissionId: string;
+        revisionNumber: number;
+        upload: { url: string; method: "PUT"; headers: Record<string, string>; expiresAt: string };
+      }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) +
+          "/documents/" + encodeURIComponent(requestId) + "/upload-grant",
+        "POST",
+        { fileName: file.name, contentType: file.type, sizeBytes: file.size },
+      );
+      const token = await authenticatedToken();
+      const uploadUrl = await sameOriginUrl(grant.upload.url);
+      let uploadResponse: Response;
+      try {
+        uploadResponse = await fetchImpl(uploadUrl, {
+          method: "PUT",
+          headers: { Authorization: "Bearer " + token, "Content-Type": file.type },
+          body: file,
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+        });
+      } catch {
+        throw new CustomerApiError("Document upload could not reach the Loan server", 503);
+      }
+      if (!uploadResponse.ok) {
+        throw new CustomerApiError("The Loan server could not store this document", uploadResponse.status);
+      }
+      return request<{ submissionId: string; uploadStatus: string; scanStatus: string; requestStatus: string }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) +
+          "/documents/" + encodeURIComponent(requestId) + "/submissions/" +
+          encodeURIComponent(grant.submissionId) + "/complete",
+        "POST",
+      );
+    },
+    async downloadApplicationDocument(applicationId: string, requestId: string, submissionId: string) {
+      const grant = await request<{ url: string; expiresAt: string }>(
+        "/api/v1/customer/me/applications/" + encodeURIComponent(applicationId) +
+          "/documents/" + encodeURIComponent(requestId) + "/submissions/" +
+          encodeURIComponent(submissionId) + "/download",
+        "GET",
+      );
+      const token = await authenticatedToken();
+      const downloadUrl = await sameOriginUrl(grant.url);
+      let response: Response;
+      try {
+        response = await fetchImpl(downloadUrl, {
+          method: "GET",
+          headers: { Authorization: "Bearer " + token, Accept: "application/pdf,image/jpeg,image/png" },
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+        });
+      } catch {
+        throw new CustomerApiError("Document download could not reach the Loan server", 503);
+      }
+      if (!response.ok) throw new CustomerApiError("The Loan server could not retrieve this document", response.status);
+      return response.blob();
     },
     submitApplication(applicationId: string) {
       return request<{ id: string; status: CustomerApplicationStatus }>(
