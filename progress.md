@@ -582,3 +582,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Run exact-head backend CI and fix compile/unit/static/MySQL failures.
 - Add MySQL integration coverage for workflow backfill, application-to-instance consistency, transaction rollback, transition ordering and customer document isolation.
 - Then add secure document-storage adapter contracts and staff/customer UI integration only after its provider/security configuration is selected.
+
+
+### Follow-up — CI feedback and database coverage
+
+- The first pull-request CI run reached the TypeScript build and identified two incorrect imports (the existing application UUID schema was imported from the wrong domain module, and the customer document-list function from the wrong service module). Both imports were corrected in subsequent branch commits.
+- Added route tests for staff review permission invocation, rejection of unsupported stage/document inputs, and propagation of the authenticated staff actor.
+- Extended the MySQL 8.4 integration script with synthetic, transaction-rolled-back checks for seeded workflow definitions, unique workflow instances, persisted transition history, document request ownership constraints and duplicate-instance rejection.
+- Increased document-request event reason capacity to match the validated request length.
+- The first CI run predates these fixes and integration additions. A fresh exact-head run is still required; no test or migration gate is marked passed from that earlier run.
