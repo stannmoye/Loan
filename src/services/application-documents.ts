@@ -198,6 +198,12 @@ export async function completeCustomerDocumentUpload(
       [`customer:${context.customerId}`, submissionId, applicationId, requestId, scanStatus],
     );
     await connection.commit();
+    if (scanStatus === 'infected' && storage.quarantineObject) {
+      try { await storage.quarantineObject(object.immutableStorageKey); }
+      catch {
+        await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES ('system:document-quarantine', 'system.document.quarantine_failed', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [submissionId, applicationId, requestId]);
+      }
+    }
     return { submissionId, uploadStatus, scanStatus, requestStatus };
   } catch (error) {
     await connection.rollback();
@@ -325,6 +331,7 @@ export async function rescanApplicationDocumentSubmission(
   submissionId: string,
   actorId: string,
   scanner: DocumentScanner = documentScanner,
+  storage: DocumentStorageProvider = documentStorageProvider,
 ) {
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT storage_key, scan_status, upload_status
@@ -364,6 +371,12 @@ export async function rescanApplicationDocumentSubmission(
       [actorId, submissionId, applicationId, requestId, scanStatus],
     );
     await connection.commit();
+    if (scanStatus === 'infected' && storage.quarantineObject) {
+      try { await storage.quarantineObject(String(submission.storage_key)); }
+      catch {
+        await pool.execute(`INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata_json) VALUES ('system:document-quarantine', 'system.document.quarantine_failed', 'application_document_submission', ?, JSON_OBJECT('applicationId', ?, 'documentRequestId', ?))`, [submissionId, applicationId, requestId]);
+      }
+    }
     return { submissionId, scanStatus, requestStatus };
   } catch (error) {
     await connection.rollback();
