@@ -806,3 +806,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Expiry processing now removes abandoned staging files and audits cleanup failures. Added a host crontab example for ten-minute expiry cleanup and daily ClamAV signature refresh; production must install and adapt it.
 - Added API Docker image build to Stage 1 CI, same-origin portal upload/download tests, storage mount/path/signature/immutability/quarantine tests, authenticated route checks, `.dockerignore`, and local document-storage ignore rules.
 - First exact-head backend run on an earlier revision passed TypeScript build, API image build and startup smoke but found one incorrect expectation in the new immutable-object test (85 tests: 84 passed, 1 failed). Corrected the test to assert that the final hard-link operation rejects overwrite; reruns are in progress. Portal type-check/build and interaction tests passed on that earlier revision; browser checks were still underway.
+
+
+### Additional hardening — scanner readiness and storage capacity
+
+- The production readiness endpoint now requires both an exact writable mounted document volume and a working local ClamAV command/signature database. The Docker health check therefore remains unhealthy if virus definitions cannot be loaded.
+- Added a configurable minimum free-space reserve (`DOCUMENT_STORAGE_MIN_FREE_BYTES`, default 100 MB) checked at readiness and before each binary write; low capacity fails closed with HTTP 507.
+- Added malware-positive quarantine, SHA-256 revalidation on every actual download, audit events for content retrieval and quarantine/cleanup failures, and duplicate upload rejection after immutable finalization.
+- Fixed the portal Docker build regression caused by globally excluding `apps/` in `.dockerignore`: restored the portal source to the default context and added `Dockerfile.api.dockerignore` to exclude it only from the API image context.
