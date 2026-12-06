@@ -26,13 +26,14 @@ function safeFileName(value: string): string {
 export function assertSecureGrantUrl(urlValue: string, expiresAtValue: string, maximumSeconds: number): void {
   let url: URL;
   try {
-    url = new URL(urlValue);
+    url = new URL(urlValue, 'https://loan-internal.invalid');
   } catch {
     throw new ApplicationDocumentError('Storage provider returned an invalid access URL', 502);
   }
   const expiry = new Date(expiresAtValue).getTime();
   const now = Date.now();
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash ||
+  if (url.protocol !== 'https:' || url.origin !== 'https://loan-internal.invalid' && !url.hostname ||
+      url.username || url.password || url.hash || !url.pathname.startsWith('/api/v1/') ||
       !Number.isFinite(expiry) || expiry <= now || expiry > now + maximumSeconds * 1000 + 30000) {
     throw new ApplicationDocumentError('Storage provider returned an unsafe or invalid access grant', 502);
   }
@@ -418,4 +419,79 @@ export async function expirePendingDocumentUploads(batchSize = 250) {
   } finally {
     connection.release();
   }
+}
+
+
+export async function receiveCustomerDocumentUpload(
+  context: CustomerContext,
+  submissionId: string,
+  contentType: string,
+  bytes: Buffer,
+  storage: DocumentStorageProvider = documentStorageProvider,
+) {
+  if (!storage.storeUploadedBytes) throw new ApplicationDocumentError('Server document storage is not configured', 503);
+  if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > 10 * 1024 * 1024) {
+    throw new ApplicationDocumentError('Document must be between 1 byte and 10 MB', 413);
+  }
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    \`SELECT storage_key, mime_type, size_bytes, upload_status, upload_expires_at
+       FROM application_document_submissions
+      WHERE id = ? AND customer_id = ? LIMIT 1\`,
+    [submissionId, context.customerId],
+  );
+  const row = rows[0];
+  if (!row) throw new ApplicationDocumentError('Document submission not found', 404);
+  if (row.upload_status !== 'pending_upload') throw new ApplicationDocumentError('This upload is no longer pending', 409);
+  if (row.upload_expires_at && new Date(row.upload_expires_at).getTime() <= Date.now()) {
+    throw new ApplicationDocumentError('The upload authorization has expired', 410);
+  }
+  if (contentType !== row.mime_type || bytes.length !== Number(row.size_bytes)) {
+    throw new ApplicationDocumentError('Uploaded document does not match the authorized type and size', 422);
+  }
+  try {
+    await storage.storeUploadedBytes(String(row.storage_key), contentType, bytes);
+  } catch (error) {
+    if (error instanceof Error && 'statusCode' in error) throw error;
+    throw new ApplicationDocumentError(error instanceof Error ? error.message : 'Document could not be stored', 422);
+  }
+  return { submissionId, receivedBytes: bytes.length, storedOnApplicationServer: true };
+}
+
+export async function getCustomerDocumentContent(
+  context: CustomerContext,
+  submissionId: string,
+  storage: DocumentStorageProvider = documentStorageProvider,
+) {
+  if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    \`SELECT storage_key, original_filename, mime_type
+       FROM application_document_submissions
+      WHERE id = ? AND customer_id = ? AND upload_status = 'uploaded'
+        AND scan_status = 'clean' AND review_status = 'accepted' LIMIT 1\`,
+    [submissionId, context.customerId],
+  );
+  if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available', 404);
+  const object = await storage.readStoredObject(String(rows[0].storage_key));
+  if (!object || object.contentType !== rows[0].mime_type) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
+}
+
+export async function getStaffDocumentContent(
+  applicationId: string,
+  requestId: string,
+  submissionId: string,
+  storage: DocumentStorageProvider = documentStorageProvider,
+) {
+  if (!storage.readStoredObject) throw new ApplicationDocumentError('Server document storage is not configured', 503);
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    \`SELECT storage_key, original_filename, mime_type
+       FROM application_document_submissions
+      WHERE id = ? AND application_id = ? AND document_request_id = ?
+        AND upload_status = 'uploaded' AND scan_status = 'clean' LIMIT 1\`,
+    [submissionId, applicationId, requestId],
+  );
+  if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available', 404);
+  const object = await storage.readStoredObject(String(rows[0].storage_key));
+  if (!object || object.contentType !== rows[0].mime_type) throw new ApplicationDocumentError('Stored document is unavailable or failed integrity checks', 503);
+  return { ...object, fileName: safeFileName(String(rows[0].original_filename)) };
 }
