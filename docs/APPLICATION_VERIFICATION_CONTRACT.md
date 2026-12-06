@@ -21,7 +21,7 @@ All routes require administrator bearer authentication and the permission shown 
 | POST | `/api/v1/admin/verifications/:caseId/provider-check` | `verification:provider_check` | Invoke the configured adapter contract and persist its result |
 | POST | `/api/v1/admin/verifications/:caseId/review` | `verification:decide` | Record a human verification decision |
 
-The default provider adapter is deliberately unconfigured. It records `provider_unavailable` and `provider_not_configured`; it never fabricates a match or successful identity check. Provider integration must be explicitly injected and independently sandbox-tested before any provider is described as active.
+The default provider adapter is deliberately unconfigured. It records `provider_unavailable` and `provider_not_configured`; it never fabricates a match or successful identity check. Provider integration must be explicitly injected and independently sandbox-tested before any provider is described as active. Provider calls are bounded by a 15-second abortable timeout; adapters must honor the supplied cancellation signal.
 
 ## Decision and maker-checker controls
 
