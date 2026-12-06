@@ -151,7 +151,7 @@ export async function recordManualUnderwritingRecommendation(
   try {
     await connection.beginTransaction();
     const [cases] = await connection.execute<RowDataPacket[]>(
-      'SELECT id, application_id, customer_id, status, opened_by FROM manual_underwriting_cases WHERE id = ? FOR UPDATE',
+      'SELECT id, application_id, customer_id, status, opened_by, assigned_to FROM manual_underwriting_cases WHERE id = ? FOR UPDATE',
       [caseId],
     );
     if (!cases[0]) throw new ManualUnderwritingError('Underwriting case not found', 404);
@@ -160,6 +160,9 @@ export async function recordManualUnderwritingRecommendation(
     }
     if (String(cases[0].opened_by) === actorId) {
       throw new ManualUnderwritingError('The case author cannot record the underwriting recommendation; an independent reviewer is required', 403);
+    }
+    if (String(cases[0].assigned_to ?? '') !== actorId) {
+      throw new ManualUnderwritingError('Only the reviewer assigned to this case can record its recommendation', 403);
     }
     const [versions] = await connection.execute<RowDataPacket[]>(
       'SELECT COALESCE(MAX(revision_number), 0) AS latest_revision FROM manual_underwriting_recommendations WHERE case_id = ?',
