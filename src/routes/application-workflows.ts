@@ -1,0 +1,69 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { applicationIdSchema, applicationDocumentRequestSchema, applicationWorkflowTransitionSchema } from '../domain/application-workflow.js';
+import { requirePermission } from '../plugins/admin-auth.js';
+import {
+  getApplicationReview,
+  listApplicationReviewQueue,
+  requestApplicationDocuments,
+  transitionApplication,
+} from '../services/application-workflows.js';
+
+export type ApplicationWorkflowRouteService = {
+  listQueue: typeof listApplicationReviewQueue;
+  getReview: typeof getApplicationReview;
+  transition: typeof transitionApplication;
+  requestDocuments: typeof requestApplicationDocuments;
+};
+
+export type ApplicationWorkflowRouteOptions = {
+  service?: ApplicationWorkflowRouteService;
+  authorize?: typeof requirePermission;
+};
+
+export function buildApplicationWorkflowRoutes(options: ApplicationWorkflowRouteOptions = {}) {
+  const service = options.service ?? {
+    listQueue: listApplicationReviewQueue,
+    getReview: getApplicationReview,
+    transition: transitionApplication,
+    requestDocuments: requestApplicationDocuments,
+  };
+  const authorize = options.authorize ?? requirePermission;
+
+  return async function applicationWorkflowRoutes(app: FastifyInstance) {
+    app.get('/api/v1/admin/applications', async (request, reply) => {
+      await authorize(request, 'applications:review');
+      const parsed = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }).safeParse(request.query);
+      if (!parsed.success) return reply.code(400).send({ error: 'Invalid application queue query' });
+      return { data: await service.listQueue(parsed.data.limit) };
+    });
+
+    app.get<{ Params: { applicationId: string } }>('/api/v1/admin/applications/:applicationId', async (request, reply) => {
+      await authorize(request, 'applications:review');
+      const parsed = applicationIdSchema.safeParse(request.params.applicationId);
+      if (!parsed.success) return reply.code(400).send({ error: 'Invalid application identifier' });
+      return { data: await service.getReview(parsed.data) };
+    });
+
+    app.post<{ Params: { applicationId: string } }>('/api/v1/admin/applications/:applicationId/transition', async (request, reply) => {
+      const actorId = await authorize(request, 'applications:review');
+      const id = applicationIdSchema.safeParse(request.params.applicationId);
+      const body = applicationWorkflowTransitionSchema.safeParse(request.body);
+      if (!id.success) return reply.code(400).send({ error: 'Invalid application identifier' });
+      if (!body.success) return reply.code(400).send({ error: 'Invalid workflow transition', details: body.error.flatten() });
+      return { data: await service.transition(id.data, actorId, body.data.toStatus, body.data.reason) };
+    });
+
+    app.post<{ Params: { applicationId: string } }>('/api/v1/admin/applications/:applicationId/document-requests', async (request, reply) => {
+      const actorId = await authorize(request, 'applications:review');
+      const id = applicationIdSchema.safeParse(request.params.applicationId);
+      const body = applicationDocumentRequestSchema.safeParse(request.body);
+      if (!id.success) return reply.code(400).send({ error: 'Invalid application identifier' });
+      if (!body.success) return reply.code(400).send({ error: 'Invalid document request', details: body.error.flatten() });
+      const result = await service.requestDocuments(id.data, actorId, body.data);
+      return reply.code(201).send({ data: result });
+    });
+  };
+}
+
+export const applicationWorkflowRoutes = buildApplicationWorkflowRoutes();
