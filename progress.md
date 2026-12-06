@@ -634,3 +634,11 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The form author cannot activate their own version. Existing applications retain their pinned form snapshot when a newer version becomes active.
 - Added route tests for permission separation, strict draft validation and invalid version identifiers; added MySQL integration coverage for version uniqueness, active-version switching and response-to-snapshot foreign-key enforcement.
 - These admin form API changes are not included in the previous successful CI run; exact-head CI remains required.
+
+
+### Follow-up — Application form key separation
+
+- Added optional `CUSTOMER_APPLICATION_FORM_ENCRYPTION_KEY_HEX` and documented it in `.env.example` and the customer integration contract.
+- Dynamic form response encryption now uses a dedicated AES-256 key rather than reusing the customer profile encryption key. Application creation fails closed if the form key is absent, avoiding drafts that cannot be completed.
+- Added a route test for the missing-key failure path. The key is a deployment secret; only a placeholder is committed.
+- Exact-head CI remains pending for the admin form APIs and dedicated-key changes.
