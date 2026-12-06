@@ -61,4 +61,18 @@ describe('server filesystem document storage', () => {
       storageKey, contentType: 'application/pdf', maxBytes: pdf.length, expiresInSeconds: 600,
     })).rejects.toMatchObject({ statusCode: 503 });
   });
+
+
+  it('moves malware-positive documents out of the normal object namespace', async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'loan-documents-'));
+    const storage = new ServerFilesystemDocumentStorageProvider(root);
+    await storage.storeUploadedBytes(storageKey, 'application/pdf', pdf);
+    await storage.finalizeUploadedObject(storageKey);
+    await storage.quarantineObject(storageKey);
+    await expect(storage.readStoredObject(storageKey)).resolves.toBeNull();
+    const quarantinedPath = path.join(root, 'quarantine', ...storageKey.split('/'));
+    await expect(readFile(quarantinedPath)).resolves.toEqual(pdf);
+    expect((await stat(quarantinedPath)).mode & 0o777).toBe(0o400);
+  });
+
 });
