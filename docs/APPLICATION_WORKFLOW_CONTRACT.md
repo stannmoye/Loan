@@ -40,6 +40,7 @@ Form answers are validated against the immutable form snapshot: unknown fields, 
 | POST | `/api/v1/admin/applications/:applicationId/transition` | `applications:review` | Apply an allowed stage transition with a reason |
 | POST | `/api/v1/admin/applications/:applicationId/document-requests` | `applications:review` | Request customer documents and move the application to the document stage |
 | GET | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/download` | `applications:review` | Request a short-lived staff download grant for a clean uploaded document |
+| POST | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/rescan` | `applications:review` | Retry scanning a pending/unavailable uploaded document |
 | POST | `/api/v1/admin/applications/:applicationId/document-requests/:requestId/submissions/:submissionId/review` | `applications:review` | Accept/reject only after a clean scan, with a reason |
 
 Form/workflow authoring and publishing use separate permissions. The staff member who authored a version cannot activate it. Version creation and activation are serialized with MySQL advisory locks and written to the audit log.
@@ -65,7 +66,7 @@ Approval, decline, underwriting, funding, disbursement, repayment and payment tr
 
 The API defines a private storage-provider contract, short-lived upload/download grant flows, versioned submission metadata, checksum/size/content-type verification, scan states and reasoned staff review. Uploads are restricted to PDF/JPEG/PNG and 10 MB; storage providers receive the size/checksum constraints. Customers can only request grants for their own application while it is awaiting documents. Staff review and customer/staff download grants require a clean scan; customer downloads additionally require staff acceptance.
 
-The default storage provider is deliberately unavailable (returns 503), and the default scanner reports unavailable. No S3-compatible/private object-storage implementation, malware-scanning provider, retention service or production secrets are configured. Consequently, no upload URL is currently issued and no document can become accepted through the live default configuration. Do not mark document requirements as satisfied or claim a file was received/verified until provider-backed integration and sandbox evidence exist.
+The storage-provider contract requires the provider to finalize each uploaded object to an immutable private key before scanning; the service checks that the finalized key remains inside the expected customer/application/request prefix. The default storage provider is deliberately unavailable (returns 503), and the default scanner reports unavailable. No S3-compatible/private object-storage implementation, malware-scanning provider, retention service or production secrets are configured. Consequently, no upload URL is currently issued and no document can become accepted through the live default configuration. Do not mark document requirements as satisfied or claim a file was received/verified until provider-backed integration and sandbox evidence exist.
 
 ## Acceptance evidence still required
 
