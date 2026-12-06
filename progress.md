@@ -668,3 +668,12 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - The first workflow-administration CI build caught a TypeScript definite-assignment error: staff transition validation referenced the workflow instance before loading it.
 - Reordered the service to load and lock the pinned workflow instance before validating its transition definition. The prior failure was compile-time only; the full suite did not run on that attempt.
 - A new exact-head CI run is required after this fix.
+
+
+## 2026-12-06 — Portal customer application API client extension
+
+- Extended `apps/portal/src/customer/customer-api.ts` with typed methods to read a pinned application form, save answer revisions via PUT and list customer-owned document requests.
+- Kept fresh bearer-token resolution per request, HTTPS enforcement for remote APIs, `credentials: omit`, `cache: no-store` and `redirect: error`.
+- Added tests for form/document response contracts, URL-encoded application IDs, PUT payloads and per-request token resolution.
+- Portal views remain sample-only; these methods are not wired into screens because the customer identity provider and dedicated form encryption secret are not configured. No document binary upload/download is exposed.
+- Portal CI is required on the exact updated head.
