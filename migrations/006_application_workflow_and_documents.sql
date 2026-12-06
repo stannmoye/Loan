@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS application_document_request_events (
   actor_type ENUM('customer','staff','system') NOT NULL,
   actor_id VARCHAR(128) NOT NULL,
   event_type VARCHAR(80) NOT NULL,
-  reason VARCHAR(1000) NOT NULL,
+  reason VARCHAR(2000) NOT NULL,
   created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   CONSTRAINT fk_document_request_event FOREIGN KEY (document_request_id)
     REFERENCES application_document_requests(id) ON DELETE RESTRICT,
