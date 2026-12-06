@@ -237,3 +237,20 @@ export async function createCustomerDocumentDownloadGrant(
   if (!rows[0]) throw new ApplicationDocumentError('An accepted, clean document is not available for download', 404);
   return storage.createDownloadGrant(String(rows[0].storage_key), 300);
 }
+
+export async function createStaffDocumentDownloadGrant(
+  applicationId: string,
+  requestId: string,
+  submissionId: string,
+  storage: DocumentStorageProvider = documentStorageProvider,
+) {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT storage_key FROM application_document_submissions
+      WHERE id = ? AND document_request_id = ? AND application_id = ?
+        AND upload_status = 'uploaded' AND scan_status = 'clean'
+      LIMIT 1`,
+    [submissionId, requestId, applicationId],
+  );
+  if (!rows[0]) throw new ApplicationDocumentError('A clean uploaded document is not available for staff review', 404);
+  return storage.createDownloadGrant(String(rows[0].storage_key), 300);
+}
