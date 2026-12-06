@@ -60,14 +60,15 @@ function parseEncryptionKey(value: string | null): Buffer {
   return Buffer.from(value, 'hex');
 }
 
-function encryptDocument(bytes: Buffer, key: Buffer): Buffer {
+function encryptDocument(bytes: Buffer, key: Buffer, storageKey: string): Buffer {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(storageKey, 'utf8'));
   const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
   return Buffer.concat([ENVELOPE_MAGIC, iv, cipher.getAuthTag(), ciphertext]);
 }
 
-function decryptDocument(envelope: Buffer, key: Buffer): Buffer {
+function decryptDocument(envelope: Buffer, key: Buffer, storageKey: string): Buffer {
   if (envelope.length < ENVELOPE_HEADER_BYTES || !envelope.subarray(0, 8).equals(ENVELOPE_MAGIC)) {
     throw new Error('Stored document envelope is invalid');
   }
@@ -75,6 +76,7 @@ function decryptDocument(envelope: Buffer, key: Buffer): Buffer {
   const tag = envelope.subarray(20, 36);
   const ciphertext = envelope.subarray(36);
   const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAAD(Buffer.from(storageKey, 'utf8'));
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 }
@@ -142,7 +144,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
       throw new Error('Unsupported document type or size');
     }
     if (contentTypeFromBytes(bytes) !== contentType) throw new Error('Document signature does not match declared type');
-    const encryptedBytes = encryptDocument(bytes, this.encryptionKey());
+    const encryptedBytes = encryptDocument(bytes, this.encryptionKey(), storageKey);
     const target = this.stagingPath(storageKey);
     try {
       await stat(this.objectPath(storageKey));
@@ -175,7 +177,7 @@ export class ServerFilesystemDocumentStorageProvider implements DocumentStorageP
     catch {
       try { encrypted = await readFile(finalPath); } catch { return null; }
       let existing: Buffer;
-      try { existing = decryptDocument(encrypted, this.encryptionKey()); } catch { return null; }
+      try { existing = decryptDocument(encrypted, this.encryptionKey(), storageKey); } catch { return null; }
       const existingType = contentTypeFromBytes(existing);
       if (!existingType) return null;
       return { immutableStorageKey: storageKey, contentType: existingType, sizeBytes: existing.length,
@@ -262,7 +264,7 @@ export class ClamAvDocumentScanner implements DocumentScanner {
     const tempPath = path.join(tmpdir(), randomUUID() + '.loan-document-scan');
     try {
       const encrypted = await readFile(storedPath);
-      const bytes = decryptDocument(encrypted, parseEncryptionKey(this.encryptionKeyHex));
+      const bytes = decryptDocument(encrypted, parseEncryptionKey(this.encryptionKeyHex), storageKey);
       if (!contentTypeFromBytes(bytes)) return 'unavailable';
       const handle = await open(tempPath, 'wx', 0o600);
       try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
