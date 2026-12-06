@@ -749,3 +749,8 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 
 - The backend build and 76/77 unit tests passed on the prior document lifecycle head, but migration 008 failed parsing because an edit had corrupted the checksum CHECK expression. Rewrote the migration cleanly and simplified the database check to a portable SHA-256 length constraint; application-level validation still enforces hexadecimal characters.
 - A new exact-head run must verify migration 008, MySQL integration, and the latest job/provider code.
+
+
+### Follow-up — Expiry worker test coverage
+
+- Added unit coverage for bounded batch validation, row locking with SKIP LOCKED, transactional expiry updates, submission/request event writes, audit emission and connection release.
