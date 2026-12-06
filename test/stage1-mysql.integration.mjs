@@ -307,6 +307,16 @@ try {
       ),
       'an unsupported document MIME type',
     );
+    await expectReject(
+      () => db.execute(
+        `INSERT INTO application_document_submissions
+          (id, document_request_id, application_id, customer_id, revision_number, storage_key,
+           original_filename, mime_type, size_bytes, sha256)
+         VALUES (?, ?, ?, ?, 2, 'invalid-checksum-key', 'proof.pdf', 'application/pdf', 250000, 'not-a-sha256')`,
+        [randomUUID(), documentId, applicationId, workflowCustomerId],
+      ),
+      'an invalid document checksum',
+    );
     await db.execute(
       "UPDATE application_document_requests SET status = 'uploaded_pending_scan' WHERE id = ?",
       [documentId],
