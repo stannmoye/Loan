@@ -878,7 +878,7 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - A later change updated only `docs/FEATURE_STATUS.md`; no source or deployment files changed after the verified code head.
 
 
-## 2026-12-06 — Stage 7 KYC case-management foundation (CI pending)
+## 2026-12-06 — Stage 7 KYC case-management foundation (CI passed)
 
 ### Implemented
 - Added migration 009 for application/customer-scoped KYC verification cases, a database-enforced single-active-case-per-application invariant, append-only case events and constrained provider-attempt evidence metadata.
@@ -893,4 +893,6 @@ The notifications inbox is sample-only, not a live message system. It has no eve
 - Provider-attempt storage excludes raw identity payloads and constrains production-environment attempts to unavailable until a separately reviewed provider integration exists.
 
 ### Verification
-- Exact-head backend and portal CI have not yet been rerun for this Stage 7 increment. Migration 009, TypeScript build, route/state tests, static checks and MySQL integration must pass before the KYC case-management slice is called verified.
+- Exact source head `ee5b472` passed backend CI: TypeScript build, production API image, Compose validation, API startup/readiness smoke, 99 unit tests across 16 files, static checks, migrations 001–009, seed and MySQL 8.4 integration including active-case uniqueness and production-provider-result guard checks.
+- Portal CI passed on the same source head: type-check/build, customer interaction tests, deployment image build, Chromium desktop/mobile checks and QA artifact upload.
+- KYC case-management behavior is verified in the test environment only. Provider integration, customer evidence collection and actual identity verification remain unimplemented.
