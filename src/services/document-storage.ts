@@ -167,4 +167,4 @@ export class UnavailableDocumentScanner implements DocumentScanner {
 
 const storageRoot = process.env.DOCUMENT_STORAGE_ROOT ?? null;
 export const documentStorageProvider: DocumentStorageProvider = new ServerFilesystemDocumentStorageProvider(storageRoot);
-export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, process.env.DOCUMENT_SCANNER_COMMAND ?? 'clamdscan');
+export const documentScanner: DocumentScanner = new ClamAvDocumentScanner(storageRoot, process.env.DOCUMENT_SCANNER_COMMAND ?? 'clamscan');
